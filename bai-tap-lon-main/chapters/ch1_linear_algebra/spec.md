@@ -12,7 +12,7 @@ Xây dựng từ đầu các thuật toán đại số tuyến tính cốt lõi 
 2. **Tìm hạng ma trận** bằng biến đổi sơ cấp về dạng bậc thang (Row Echelon Form).
 3. **Tìm ma trận nghịch đảo theo 2 phương pháp**, báo lỗi `ValueError` khi $\det(A) = 0$:
    - Biến đổi Gauss–Jordan trên ma trận bổ sung $(A \mid I_n)$ có chọn pivot.
-   - Công thức ma trận phụ hợp $A^{-1} = \dfrac{\operatorname{adj}(A)}{\det(A)}$.
+   - Công thức ma trận phụ hợp $A^{-1} = \dfrac{\mathrm{adj}(A)}{\det(A)}$.
 4. Các phép toán ma trận nền tảng và hàm kiểm tra dạng cấu trúc ma trận trong `mlmath/ch1.py`.
 
 ---
@@ -117,7 +117,7 @@ $$\det(A) = \text{sign} \cdot \prod_{i=0}^{n-1} u_{ii}, \quad \text{sign} \in \{
 ### 3.4. `matrix_rank(A, tol=1e-10)` — Tìm hạng ma trận bằng biến đổi bậc thang
 
 #### Công thức toán học
-Cho ma trận chữ nhật $A \in \mathbb{R}^{m \times n}$. Hạng của ma trận $\operatorname{rank}(A)$ bằng số hàng khác $0$ (tương đương số phần tử trụ — pivot) sau khi đưa $A$ về dạng bậc thang hàng (Row Echelon Form) bằng các phép biến đổi sơ cấp trên hàng:
+Cho ma trận chữ nhật $A \in \mathbb{R}^{m \times n}$. Hạng của ma trận $\mathrm{rank}(A)$ bằng số hàng khác $0$ (tương đương số phần tử trụ — pivot) sau khi đưa $A$ về dạng bậc thang hàng (Row Echelon Form) bằng các phép biến đổi sơ cấp trên hàng:
 1. Duyệt từng cột $j = 0, \dots, n-1$ với con trỏ hàng hiện tại `row = 0`:
    - Tìm hàng trụ $p = \arg\max_{\text{row} \le r < m} |U_{rj}|$.
    - Nếu $|U_{pj}| \le \text{tol}$: cột $j$ không có phần tử trụ (toàn giá trị xem như $0$ từ hàng `row` trở xuống), chuyển sang cột $j + 1$.
@@ -125,7 +125,7 @@ Cho ma trận chữ nhật $A \in \mathbb{R}^{m \times n}$. Hạng của ma tr�
      $$U_{r, j:} \leftarrow U_{r, j:} - \frac{U_{rj}}{U_{\text{row}, j}} \, U_{\text{row}, j:} \quad \forall r \in \{\text{row}+1, \dots, m-1\}$$
      tăng `row += 1`.
 2. Kết thúc khi `row == m` hoặc duyệt hết $n$ cột. Giá trị trả về là `rank = row`.
-3. Định lý bất biến hạng: $0 \le \operatorname{rank}(A) \le \min(m, n)$.
+3. Định lý bất biến hạng: $0 \le \mathrm{rank}(A) \le \min(m, n)$.
 
 #### Đầu vào / Đầu ra
 - **Đầu vào:**
@@ -148,13 +148,13 @@ Cho ma trận chữ nhật $A \in \mathbb{R}^{m \times n}$. Hạng của ma tr�
 
 #### Oracle kiểm chứng
 1. **Tính tay:**
-   - $A = \begin{pmatrix} 1 & 2 & 3 \\ 2 & 4 & 6 \\ 0 & 1 & 1 \end{pmatrix} \implies \operatorname{rank}(A) = 2$.
-   - $B = \begin{pmatrix} 1 & 0 & 2 & 1 \\ 0 & 1 & -1 & 2 \\ 2 & 1 & 3 & 4 \end{pmatrix}$ (hàng 3 = $2\cdot R_1 + R_2$) $\implies \operatorname{rank}(B) = 2$.
+   - $A = \begin{pmatrix} 1 & 2 & 3 \\ 2 & 4 & 6 \\ 0 & 1 & 1 \end{pmatrix} \implies \mathrm{rank}(A) = 2$.
+   - $B = \begin{pmatrix} 1 & 0 & 2 & 1 \\ 0 & 1 & -1 & 2 \\ 2 & 1 & 3 & 4 \end{pmatrix}$ (hàng 3 = $2\cdot R_1 + R_2$) $\implies \mathrm{rank}(B) = 2$.
 2. **Thư viện chuẩn:** Đối chiếu với `np.linalg.matrix_rank(A, tol=tol)` (lưu ý `np.linalg.matrix_rank` dùng giá trị kỳ dị; thử nghiệm trên ma trận xác định hạng rõ ràng $A = U V^T$ với $U \in \mathbb{R}^{m \times r}, V \in \mathbb{R}^{n \times r}$ đủ hạng $r$ để đảm bảo khớp tuyệt đối).
 3. **Tính chất đại số:**
-   - $\operatorname{rank}(A) = \operatorname{rank}(A^T)$.
-   - Với ma trận vuông $n\times n$: $\operatorname{rank}(A) = n \iff \det(A) \neq 0$.
-   - $\operatorname{rank}(I_n) = n$, $\operatorname{rank}(\mathcal{O}_{m\times n}) = 0$.
+   - $\mathrm{rank}(A) = \mathrm{rank}(A^T)$.
+   - Với ma trận vuông $n\times n$: $\mathrm{rank}(A) = n \iff \det(A) \neq 0$.
+   - $\mathrm{rank}(I_n) = n$, $\mathrm{rank}(\mathcal{O}_{m\times n}) = 0$.
 
 ---
 
@@ -200,7 +200,7 @@ Các bước cho mỗi cột trụ $i = 0, \dots, n-1$:
 
 ---
 
-### 3.6. `inverse_adjugate(A, tol=1e-12)` — Tìm ma trận nghịch đảo bằng công thức $\operatorname{adj}(A) / \det(A)$
+### 3.6. `inverse_adjugate(A, tol=1e-12)` — Tìm ma trận nghịch đảo bằng công thức $\mathrm{adj}(A) / \det(A)$
 
 #### Công thức toán học
 Cho ma trận vuông $A \in \mathbb{R}^{n \times n}$ khả nghịch ($\det(A) \neq 0$):
@@ -208,10 +208,10 @@ Cho ma trận vuông $A \in \mathbb{R}^{n \times n}$ khả nghịch ($\det(A) \n
   $$C_{ij} = (-1)^{i+j} \, \det(M_{ij})$$
   trong đó $M_{ij} \in \mathbb{R}^{(n-1)\times(n-1)}$ là ma trận con thu được khi xóa hàng $i$ và cột $j$ của $A$.
 - Ma trận phụ hợp (adjugate) là chuyển vị của ma trận phần bù đại số:
-  $$\operatorname{adj}(A) = C^T, \quad (\operatorname{adj}(A))_{ij} = C_{ji}$$
+  $$\mathrm{adj}(A) = C^T, \quad (\mathrm{adj}(A))_{ij} = C_{ji}$$
 - Ma trận nghịch đảo:
-  $$A^{-1} = \frac{1}{\det(A)} \operatorname{adj}(A)$$
-- Trường hợp riêng $n = 1$: với $A = (a_{00})$, $\operatorname{adj}(A) = (1)$ và $\det(A) = a_{00} \implies A^{-1} = (1 / a_{00})$ khi $|a_{00}| > \text{tol}$.
+  $$A^{-1} = \frac{1}{\det(A)} \mathrm{adj}(A)$$
+- Trường hợp riêng $n = 1$: với $A = (a_{00})$, $\mathrm{adj}(A) = (1)$ và $\det(A) = a_{00} \implies A^{-1} = (1 / a_{00})$ khi $|a_{00}| > \text{tol}$.
 
 *(Lưu ý cài đặt: Nên tính $\det(A)$ và $\det(M_{ij})$ bằng `det_gauss` để tránh bùng nổ $O(n!)$ của `det_laplace` khi $n \ge 6$; kiểm tra $|\det(A)| \le \text{tol}$ trước khi chia.)*
 
@@ -237,7 +237,7 @@ Cho ma trận vuông $A \in \mathbb{R}^{n \times n}$ khả nghịch ($\det(A) \n
 #### Oracle kiểm chứng
 1. **Đối chiếu chéo với `inverse_gj`:** Trên cùng ma trận khả nghịch $n \in \{1, 2, 3, 4, 5, 6\}$, kiểm tra `np.allclose(inverse_adjugate(A), inverse_gj(A), rtol=1e-9, atol=1e-10)`.
 2. **Thư viện chuẩn & Định nghĩa:** Đối chiếu với `np.linalg.inv(A)` và kiểm tra $A \cdot A^{-1} = I_n$.
-3. **Tính chất của ma trận phụ hợp:** $A \cdot \operatorname{adj}(A) = \det(A) \cdot I_n$ (kiểm tra gián tiếp qua $\det(A) \cdot A^{-1}$).
+3. **Tính chất của ma trận phụ hợp:** $A \cdot \mathrm{adj}(A) = \det(A) \cdot I_n$ (kiểm tra gián tiếp qua $\det(A) \cdot A^{-1}$).
 
 ---
 
@@ -269,7 +269,7 @@ Mỗi bài kiểm thử trong `chapters/ch1_linear_algebra/tests/` (hoặc file 
 3. **Oracle bất biến toán học (Algebraic invariants):**
    - $\det(A) = \det(A^T)$, $\det(AB) = \det(A)\det(B)$, $\det(cA) = c^n \det(A)$
    - $A \cdot A^{-1} = I_n$, $A^{-1} \cdot A = I_n$
-   - $\operatorname{rank}(A) = \operatorname{rank}(A^T)$, $\operatorname{rank}(A) = n \iff \det(A) \neq 0$
+   - $\mathrm{rank}(A) = \mathrm{rank}(A^T)$, $\mathrm{rank}(A) = n \iff \det(A) \neq 0$
    - Kiểm tra bất biến mảng đầu vào (`np.array_equal(A, A_orig)`).
 
 ---
