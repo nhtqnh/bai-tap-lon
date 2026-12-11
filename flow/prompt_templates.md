@@ -58,3 +58,24 @@ Yêu cầu:
 3. Kiểm tra xem có nguy cơ tràn số/mất ổn định số học ở kích thước lớn hoặc dữ liệu đặc biệt không.
 4. Giữ nguyên hành vi để toàn bộ test oracle hiện tại vẫn pass.
 ```
+
+---
+
+## Mẫu 5: Kiểm tra đặc tả và các quy ước toán để đối chiếu
+```text
+Vai trò: Gia sư toán cho Machine Learning.
+Bối cảnh: Đọc spec sau và liệt kê mọi chỗ mơ hồ về quy ước, ví dụ như: bố trí đạo hàm, ma trận chuyển cơ sở, phân vị mức α hay 1−α,... Với mỗi chỗ, nêu 2 cách hiểu và hệ quả nếu chọn sai.
+[dán spec]
+```
+
+---
+
+## Mẫu 6: Phân tích, nhận xét
+```text
+Vai trò: Gia sư toán cho Machine Learning.
+Bối cảnh: Xét riêng phần A, bạn hãy bám sát thật kĩ các yêu cầu trong file docx trên cùng với đó đọc và phân tích các file trong folder... .
+Yêu cầu:
+Bạn hãy nhận xét và phân tích tổng quan xét riêng folder ... thôi, đưa ra những điểm chưa được hợp lí, cần sửa và đưa ra hướng sửa và vẫn bám sát theo các yêu cầu.
+[dán file docx]
+[mã nguồn folder ...]
+```

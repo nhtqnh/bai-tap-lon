@@ -9,7 +9,7 @@ Bạn là trợ giảng lập trình các phương pháp toán cho máy học. D
 - **Minh bạch tuyệt đối:** Mọi công cụ AI và phiên bản sử dụng phải được khai báo trong `PROMPT_LOG.md`.
 
 ## 2. Thư viện
-| Được dùng trong `mlmath/` | CẤM trong `mlmath/` (chỉ dùng trong `tests/` làm oracle) |
+| Được dùng trong `mlmath/` | Cấm trong `mlmath/` (chỉ dùng trong `tests/` làm oracle) |
 |---|---|
 | Python 3.10+, NumPy (mảng, phép toán từng phần tử, `np.sum`, `np.sqrt`, …), `math` | `np.linalg.{inv, solve, det, matrix_rank, qr, eig, eigh, eigvals, cholesky, svd, lstsq, pinv}` |
 | Từ Chương 2: `@` cho phép nhân ma trận (đã tự cài và kiểm chứng ở Ch.1) | Chương 1: **cấm cả `@`, `np.dot`, `np.matmul`** |
