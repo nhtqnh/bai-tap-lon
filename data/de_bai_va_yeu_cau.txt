@@ -1,0 +1,43 @@
+================================================================================
+ĐỀ BÀI: TÍNH ĐỊNH THỨC MA TRẬN VUÔNG & SO SÁNH HIỆU NĂNG THUẬT TOÁN
+================================================================================
+
+1. MÔ TẢ BÀI TOÁN
+-----------------
+Cho một ma trận vuông A kích thước n x n gồm các phần tử số nguyên.
+Hãy cài đặt chương trình đọc dữ liệu ma trận từ file (.txt hoặc .csv) và tính
+định thức det(A) bằng 2 phương pháp mặc định dưới đây, đồng thời đo thời gian
+thực thi để so sánh hiệu năng.
+
+2. CÁC PHƯƠNG PHÁP MẶC ĐỊNH & YÊU CẦU KỸ THUẬT
+----------------------------------------------
+[Phương pháp 1] Khai triển Laplace đệ quy - Độ phức tạp O(n!)
+  - Công thức: det(A) = sum_{j=0}^{n-1} (-1)^(0+j) * A[0][j] * det(M_{0,j})
+    trong đó M_{0,j} là ma trận con bỏ đi hàng 0 và cột j.
+  - Điều kiện chạy: Chỉ thực thi khi n <= 11 (khuyến nghị n <= 10). Với n lớn hơn,
+    bỏ qua và ghi trạng thái "SKIPPED (n qua lon cho O(n!))".
+
+[Phương pháp 2] Tam giác hóa sơ cấp (Khử Gauss) - Độ phức tạp O(n^3)
+  - Biến đổi A về ma trận tam giác trên U bằng các phép biến đổi sơ cấp trên hàng.
+  - Có chọn phần tử trụ (pivot != 0) bằng cách hoán đổi hàng; mỗi lần hoán đổi
+    2 hàng thì đổi dấu định thức (nhân -1). Nếu không tìm được pivot != 0 thì det(A) = 0.
+  - Công thức: det(A) = (-1)^s * prod_{i=0}^{n-1} U[i][i], với s là số lần đổi hàng.
+
+[Yêu cầu đối chiếu & Đo thời gian]
+  - Đo thời gian chạy (ms hoặc giây) của từng phương pháp (không tính thời gian đọc file).
+  - So sánh kết quả giữa 2 phương pháp với sai số cho phép: |det_1 - det_2| < 1e-6.
+  - Tính tỉ lệ tăng tốc: speedup = time_laplace / time_gauss (khi cả 2 cùng chạy).
+
+3. ĐỊNH DẠNG DỮ LIỆU ĐẦU VÀO
+----------------------------
+- Dạng .txt:
+    Dòng 1: số nguyên dương n (kích thước ma trận).
+    n dòng tiếp theo: mỗi dòng gồm n số nguyên cách nhau bởi dấu cách.
+- Dạng .csv:
+    Gồm n dòng, mỗi dòng gồm n số nguyên phân cách bởi dấu phẩy (không có header).
+
+4. DANH SÁCH BỘ DỮ LIỆU KIỂM THỬ (xem chi tiết tại data/test_cases.csv)
+-----------------------------------------------------------------------
+- Test 1 (Nhỏ - 4x4):   data/matrix_4x4.txt   | data/matrix_4x4.csv   | det(A) = -150
+- Test 2 (Vừa - 10x10): data/matrix_10x10.txt | data/matrix_10x10.csv | det(A) = 16
+- Test 3 (Lớn - 100x100): data/matrix_100x100.txt | data/matrix_100x100.csv | det(A) = -1024
