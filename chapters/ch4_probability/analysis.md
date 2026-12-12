@@ -8,17 +8,17 @@
 - VD3 (trắc nghiệm): $(n+1)p=2.2$, số câu đúng có xác suất lớn nhất là 2, tương ứng 4 điểm.
 - VD5: $E[X]=13.25$, $Var(X)=135.6875$, $\sigma_X\approx11.6485$, mode và trung vị đều bằng 20; $CV\approx0.8791$, $P(X>10)=0.55$.
 - VD12: xác suất sản phẩm hỏng trong năm đầu là $0.221199$; lợi nhuận kỳ vọng khoảng $113.6402$; thời hạn ứng với xác suất hỏng 20% là $0.892574$ năm.
-- VD16: $Cov(X,Y)=-8$, $Corr(X,Y)\approx-0.6704$. Tỷ trọng tối ưu $s^*=48/533\approx0.090056$, khớp đáp án lý thuyết. Mô phỏng $4\times10^5$ mẫu cho phương sai danh mục $0.734393$, gần giá trị lý thuyết $0.735460$.
+- VD16: $Cov(X,Y)=-8$, $Corr(X,Y)\approx-0.6704$. Tỷ trọng tối ưu $s^*=48/533\approx0.090056$, khớp đáp án lý thuyết. Mô phỏng $4\times10^5$ mẫu cho phương sai thực nghiệm danh mục (`ddof=0`) $0.734393$, gần giá trị lý thuyết $0.735460$.
 
-**Kiểm chứng phương pháp sinh mẫu:** Sinh $10^5$ mẫu cho mỗi phân phối với seed cố định:
+**Kiểm chứng phương pháp sinh mẫu:** Sinh $10^5$ mẫu cho mỗi phân phối với seed 2026:
 
-| Phân phối | Kỳ vọng lý thuyết | Trung bình mẫu | Phương sai lý thuyết | Phương sai mẫu |
+| Phân phối | Kỳ vọng lý thuyết | Trung bình mẫu | Phương sai lý thuyết | Phương sai thực nghiệm (`ddof=0`) |
 |---|---:|---:|---:|---:|
 | Đều U(0,4) | 2 | 1.993018 | 1.333333 | 1.335351 |
 | Mũ Exp(0.25) | 4 | 3.980630 | 16 | 15.971615 |
 | Chuẩn N(0,1) | 0 | 0.002416 | 1 | 1.000725 |
 
-Đối với phân phối chuẩn đa biến, vector trung bình mẫu $(1.005801,-2.000980,0.500371)$ gần vector lý thuyết $(1,-2,0.5)$. Sai lệch tuyệt đối lớn nhất giữa các phần tử của ma trận hiệp phương sai mẫu và lý thuyết khoảng $0.01187$.
+Đối với phân phối chuẩn đa biến, vector trung bình mẫu $(1.005801,-2.000980,0.500371)$ gần vector lý thuyết $(1,-2,0.5)$. Sai lệch tuyệt đối lớn nhất giữa các phần tử của ma trận hiệp phương sai mẫu (`ddof=1`) và lý thuyết khoảng $0.01187$. Giá trị log PDF tại vector kỳ vọng là $-3.6576705$.
 
 **Kiểm chứng bài toán tự đặt:**
 - Bài 1 (siêu bội): lấy 5 sản phẩm từ hộp chứa 20 sản phẩm, trong đó có 6 sản phẩm lỗi. Xác suất lấy đúng 2 sản phẩm lỗi là $0.352167$; xác suất lấy ít nhất 1 sản phẩm lỗi là $0.870872$. Mô phỏng $2\times10^5$ lượt cho xác suất đúng 2 sản phẩm lỗi bằng $0.352105$, sai số tuyệt đối khoảng $6.22\times10^{-5}$.
@@ -35,7 +35,13 @@ Bộ `tests_ch4.py` kiểm chứng các thuật toán bằng oracle độc lập
 | Chốt spec và kích hoạt các test còn lại | 485 | 1 | 0 |
 | Khắc phục lỗi phân vị | 486 | 0 | 0 |
 
-Lần kiểm thử cuối đạt 486/486 test trong 6.61 giây trên môi trường kiểm chứng.
+| Mở rộng kiểm tra RULES và oracle | 500 | 3 | 0 |
+| Tự cài Cholesky, thế tiến và bổ sung tài liệu | 503 | 0 | 0 |
+| Hoàn thiện `src/` và docstring | 503 | 0 | 0 |
+
+Ba test thất bại ở giai đoạn mở rộng phát hiện việc sử dụng `np.linalg.cholesky` và `np.linalg.solve`, thiếu type hints và thiếu docstring. Sau khi sửa mã triển khai, toàn bộ test đều vượt qua mà không cần nới lỏng điều kiện kiểm thử.
+
+Trên máy Windows của thành viên, bộ test đạt 503/503 trong 5.63 giây sau khi sửa thuật toán. Sau khi hoàn thiện `src/` và docstring, lần kiểm thử trên môi trường kiểm chứng đạt 503/503 trong 6.70 giây, không có test thất bại hoặc bị bỏ qua. Chương trình minh họa cũng chạy thành công.
 
 ## 2. Câu hỏi phản biện
 1. **Có thể nhầm $P(A|B)$ với $P(B|A)$ không?**  
@@ -57,13 +63,15 @@ Lần kiểm thử cuối đạt 486/486 test trong 6.61 giây trên môi trư�
 
 - **Tổ hợp lớn:** sử dụng truy hồi số nguyên để tính tổ hợp chính xác và `math.lgamma` để tính log tổ hợp, hạn chế giá trị trung gian quá lớn.
 - **Phân phối xác suất:** tính PMF trong miền logarit; sử dụng `erfc`, `expm1` và `log1p` để hạn chế mất độ chính xác tại các vùng nhạy cảm về số học.
-- **Chuẩn đa biến:** sử dụng phân rã Cholesky và giải hệ tuyến tính thay vì tính nghịch đảo ma trận trực tiếp.
+- **Chuẩn đa biến:** tự triển khai phân rã Cholesky $\Sigma=LL^T$ và phương pháp thế tiến để giải $Lz=x-\mu$. Tính log định thức từ đường chéo của $L$, không tính nghịch đảo trực tiếp và không sử dụng `np.linalg.cholesky` hoặc `np.linalg.solve`.
 - **Naive Bayes:** cộng log xác suất thay vì nhân trực tiếp để tránh underflow khi số lượng đặc trưng lớn. Test với 1000 đặc trưng phát hiện sai lệch tuyệt đối khoảng $9.12\times10^{-14}$ khi đối chiếu sklearn. Điều chỉnh `atol` từ 0 thành `1e-11`, giữ nguyên `rtol=1e-9` sau khi phân tích sai số.
 - **Phân vị:** phép cộng tích lũy thông thường có thể khiến chương trình chọn sai phân vị tại điểm biên xác suất. Thay bằng `math.fsum` kết hợp tìm kiếm nhị phân, khắc phục trường hợp $Q(0.5)$ trả về 4 thay vì 3.
 - **Trường hợp biên:** thống nhất các quy ước về shape, giá trị không xác định, ngoại lệ và danh mục chưa biết trong `spec.md`; kích hoạt lại toàn bộ 9 test từng bị bỏ qua.
 
+- **Tuân thủ quy định:** bổ sung type hints và hoàn thiện docstring về công thức, tham số, kết quả, trường hợp biên và độ phức tạp. Kiểm tra tự động sự hiện diện của tài liệu và các lời gọi thư viện bị cấm; nội dung tài liệu vẫn cần được thành viên đọc hiểu và đối chiếu.
+
 ## 4. Kết luận
 
-Các thuật toán trong `mlmath/ch4.py` đã vượt qua toàn bộ 486 test hiện có. Kết quả chạy `src/excercises.py` phù hợp với các đáp án lý thuyết và cho thấy sai số mô phỏng nhỏ trong các trường hợp khảo sát.
+Các thuật toán trong `mlmath/ch4.py` đã vượt qua toàn bộ 503 test hiện có. Kết quả chạy `src/excercises.py` phù hợp với các đáp án lý thuyết và cho thấy sai số mô phỏng nhỏ trong các trường hợp khảo sát.
 
-Việc kiểm chứng kết hợp công thức toán học, oracle độc lập, thư viện tham chiếu và mô phỏng Monte Carlo giúp đánh giá tính đúng đắn, độ ổn định số học và khả năng ứng dụng của các thuật toán. Tuy nhiên, kết quả kiểm thử không phải là chứng minh tính đúng đắn đối với mọi đầu vào.
+Việc kiểm chứng kết hợp công thức toán học, oracle độc lập, thư viện tham chiếu và mô phỏng Monte Carlo giúp đánh giá tính đúng đắn, độ ổn định số học và khả năng ứng dụng của các thuật toán. Tuy nhiên, kết quả kiểm thử không phải là chứng minh tính đúng đắn đối với mọi đầu vào. Các kết quả Monte Carlo phụ thuộc vào kích thước mẫu và seed; việc vượt qua kiểm thử không thay thế việc đối chiếu toàn bộ checklist nghiệm thu.

@@ -134,7 +134,7 @@ SIGNATURES = [
 @pytest.mark.parametrize("name,params", SIGNATURES)
 def test_signature(name, params):
     '§3–§11: tên và thứ tự tham số đúng tiêu đề từng mục spec.'
-    got = list(inspect.signature(getattr(ch4, name)).parameters)[: len(params)]
+    got = list(inspect.signature(getattr(ch4, name)).parameters)
     assert got == params, f"{name}{tuple(got)} khác spec {tuple(params)}"
 
 @pytest.mark.parametrize(
@@ -155,39 +155,135 @@ def test_class_interface(cls, methods):
 def _ch4_tree():
     return ast.parse(inspect.getsource(ch4))
 
-def test_no_forbidden_library_in_implementation():
-    '§2.3, §8.1, §12.2: mã không import scipy.stats/sklearn và không gọi ``math.comb``,'
-    bad = []
-    for node in ast.walk(_ch4_tree()):
+_FORBIDDEN_MODULES = ("scipy.stats", "sklearn", "torch", "jax")
+_FORBIDDEN_FUNCTIONS = {"math.comb", "numpy.roots", "numpy.poly", "numpy.polyfit"} | {
+    "numpy.linalg." + name for name in (
+        "inv", "solve", "det", "matrix_rank", "qr", "eig", "eigh", "eigvals",
+        "cholesky", "svd", "lstsq", "pinv",
+    )
+}
+
+
+def _import_aliases(tree):
+    """Ánh xạ tên import thông dụng về tên đầy đủ."""
+    aliases = {}
+    for node in ast.walk(tree):
         if isinstance(node, ast.Import):
-            bad += [a.name for a in node.names if a.name.startswith(("scipy.stats", "sklearn"))]
-        elif isinstance(node, ast.ImportFrom):
-            mod = node.module or ""
-            if mod.startswith(("scipy.stats", "sklearn")):
-                bad.append(mod)
-            if mod == "scipy" and any(a.name == "stats" for a in node.names):
-                bad.append("scipy.stats")
-            if mod == "math" and any(a.name in ("comb",) for a in node.names):
-                bad.append("from math import comb")
-        elif isinstance(node, ast.Attribute) and node.attr in ("comb",):
-            if isinstance(node.value, ast.Name) and node.value.id == "math":
-                bad.append(f"math.{node.attr}")
-    assert not bad, f"dùng thư viện bị cấm trong mlmath/ch4.py: {sorted(set(bad))}"
+            for item in node.names:
+                root = item.name.split(".")[0]
+                aliases[item.asname or root] = item.name if item.asname else root
+        elif isinstance(node, ast.ImportFrom) and node.level == 0:
+            for item in node.names:
+                aliases[item.asname or item.name] = f"{node.module}.{item.name}"
+    return aliases
+
+
+def _qualified_name(node, aliases):
+    if isinstance(node, ast.Name):
+        return aliases.get(node.id, node.id)
+    if isinstance(node, ast.Attribute):
+        parent = _qualified_name(node.value, aliases)
+        if parent:
+            return f"{parent}.{node.attr}"
+    return None
+
+
+def _forbidden_references(tree):
+    """Kiểm tra tĩnh import và tham chiếu trực tiếp, kể cả alias import."""
+    aliases = _import_aliases(tree)
+    bad = set()
+    def check(name):
+        if name and (name in _FORBIDDEN_FUNCTIONS or any(
+            name == m or name.startswith(m + ".") for m in _FORBIDDEN_MODULES
+        )):
+            bad.add(name)
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for item in node.names:
+                check(item.name)
+        elif isinstance(node, ast.ImportFrom) and node.level == 0:
+            check(node.module)
+            for item in node.names:
+                check(f"{node.module}.{item.name}")
+        elif isinstance(node, (ast.Attribute, ast.Name)):
+            check(_qualified_name(node, aliases))
+    return bad
+
+
+def test_no_forbidden_library_in_implementation():
+    """§2.3: không thay thế thuật toán bằng hàm thư viện bị cấm."""
+    bad = _forbidden_references(_ch4_tree())
+    assert not bad, f"Dùng thư viện/hàm bị cấm: {sorted(bad)}"
+
+
+@pytest.mark.parametrize("source,expected", [
+    ("import numpy as np; np.linalg.cholesky(A)", {"numpy.linalg.cholesky"}),
+    ("from numpy.linalg import solve as s; s(A,b)", {"numpy.linalg.solve"}),
+    ("import scipy as sp; sp.stats.norm.pdf(x)", {"scipy.stats", "scipy.stats.norm", "scipy.stats.norm.pdf"}),
+    ("from math import comb as c; c(5,2)", {"math.comb"}),
+    ("import torch", {"torch"}),
+    ("import numpy as np; np.sum(A)", set()),
+    ("import numpy as np; np.linalg.LinAlgError", set()),
+])
+def test_forbidden_checker_examples(source, expected):
+    assert _forbidden_references(ast.parse(source)) == expected
+
+
+def test_no_builtin_variance_covariance_in_estimators():
+    """RULES §2: cấm var/cov có sẵn trong các hàm tự tính cùng mục đích."""
+    tree = _ch4_tree()
+    aliases = _import_aliases(tree)
+    names = {"var", "std", "cv", "cov", "corr", "_variances", "portfolio_variance", "min_variance_share"}
+    bad = []
+    for fn in ast.walk(tree):
+        if isinstance(fn, ast.FunctionDef) and fn.name in names:
+            for node in ast.walk(fn):
+                if isinstance(node, ast.Call):
+                    name = _qualified_name(node.func, aliases)
+                    if name in {"numpy.var", "numpy.cov", "numpy.std", "numpy.corrcoef"}:
+                        bad.append((fn.name, name))
+                    elif isinstance(node.func, ast.Attribute) and node.func.attr in {"var", "std"}:
+                        # Cho phép gọi phương thức tự cài đặt trên self.
+                        if not isinstance(node.func.value, ast.Name) or node.func.value.id != "self":
+                            bad.append((fn.name, ast.unparse(node.func)))
+    assert not bad, bad
+
 
 def test_no_global_rng():
-    '§2.4: không gọi ``np.random.seed``, không dùng hàm ngẫu nhiên toàn cục kiểu cũ,'
+    """§2.4: không tạo RNG riêng hoặc gọi RNG toàn cục trong mlmath.ch4."""
     tree = _ch4_tree()
-    legacy = {"seed", "rand", "randn", "random", "normal", "uniform", "exponential",
-              "choice", "randint", "standard_normal", "multivariate_normal", "RandomState"}
+    aliases = _import_aliases(tree)
     bad = []
     for node in ast.walk(tree):
-        if (isinstance(node, ast.Attribute) and node.attr in legacy
-                and isinstance(node.value, ast.Attribute) and node.value.attr == "random"):
-            bad.append(f"np.random.{node.attr}")
-    for stmt in tree.body:
-        if isinstance(stmt, (ast.Assign, ast.AnnAssign)) and "default_rng" in ast.unparse(stmt):
-            bad.append(ast.unparse(stmt))
+        if isinstance(node, ast.Call):
+            name = _qualified_name(node.func, aliases)
+            if name and (name.startswith("numpy.random.") or name.startswith("random.")):
+                bad.append(name)
     assert not bad, f"vi phạm §2.4: {bad}"
+
+
+def test_implementation_type_hints():
+    """RULES §3: mọi hàm và phương thức có annotation (trừ self/cls)."""
+    bad = []
+    for fn in ast.walk(_ch4_tree()):
+        if isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            args = fn.args
+            params = args.posonlyargs + args.args + args.kwonlyargs
+            params += [a for a in (args.vararg, args.kwarg) if a is not None]
+            missing = [a.arg for a in params if a.arg not in {"self", "cls"} and a.annotation is None]
+            if fn.returns is None:
+                missing.append("return")
+            if missing:
+                bad.append(f"{fn.name} (dòng {fn.lineno}): {', '.join(missing)}")
+    assert not bad, "Thiếu type hints:\n" + "\n".join(bad)
+
+
+def test_implementation_docstrings():
+    """RULES §3: kiểm tra sự hiện diện; nội dung docstring cần review thủ công."""
+    bad = [f"{fn.name} (dòng {fn.lineno})" for fn in ast.walk(_ch4_tree())
+           if isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)) and not ast.get_docstring(fn)]
+    assert not bad, "Thiếu docstring: " + ", ".join(bad)
+
 
 def test_randomness_only_from_rng_random():
     '§2.3: nguồn ngẫu nhiên duy nhất là ``Generator.random()``. ``StrictRNG`` chặn mọi'
@@ -1448,3 +1544,64 @@ def test_problem2_naive_bayes_smoothing(alpha, expected):
 def test_invalid_argument_types_and_domains(name, args, error):
     with pytest.raises(error):
         getattr(ch4, name)(*args)
+
+
+# Verification bổ sung: chuẩn đa biến và tính bất biến.
+def test_mvn_logpdf_correlated_exact():
+    # Sigma = [[4,2],[2,2]], det = 4; tại (2,1), quadratic form = 1.
+    mu = np.zeros(2)
+    cov = np.array([[4., 2.], [2., 2.]])
+    x = np.array([2., 1.])
+    expected = -math.log(2 * math.pi) - math.log(2) - 0.5
+    assert math.isclose(ch4.mvn_logpdf(x, mu, cov), expected, rel_tol=1e-13)
+
+
+@pytest.mark.parametrize("scales", [[1e-4, 1., 1e4], [1., 1., 1.]])
+def test_mvn_logpdf_scaled_covariance(scales):
+    # Oracle độc lập qua phép đổi biến từ ma trận tương quan.
+    scales = np.array(scales)
+    corr = np.array([[1., .3, .2], [.3, 1., .1], [.2, .1, 1.]])
+    cov = corr * np.outer(scales, scales)
+    z = np.array([[.5, -1., 2.], [0., 0., 0.]])
+    expected = stats.multivariate_normal.logpdf(z, cov=corr) - np.log(scales).sum()
+    np.testing.assert_allclose(ch4.mvn_logpdf(z * scales, np.zeros(3), cov), expected, rtol=1e-12, atol=1e-12)
+
+
+def test_mvn_does_not_modify_inputs():
+    mu, cov, x = MVN_MU.copy(), MVN_COV.copy(), np.array([1., 2., 3.])
+    originals = [a.copy() for a in (mu, cov, x)]
+    for a in (mu, cov, x):
+        a.flags.writeable = False
+    ch4.sample_mvn(mu, cov, 10, rng_of(7))
+    ch4.mvn_logpdf(x, mu, cov)
+    for a, original in zip((mu, cov, x), originals):
+        np.testing.assert_array_equal(a, original)
+
+
+# Kiểm chứng trực tiếp các hàm bài tập có giá trị trả về trong src/.
+def test_src_hypergeom():
+    from chapters.ch4_probability.src import excercises
+    exact, empirical = excercises.problem1_hypergeom(rng_of(2026))
+    ref = np.array([math.comb(6, k) * math.comb(14, 5-k) / math.comb(20, 5) for k in range(6)])
+    np.testing.assert_allclose(exact, ref, rtol=1e-12, atol=0)
+    assert np.shape(empirical) == (6,)
+    assert np.all(np.isfinite(empirical)) and np.all(empirical >= 0)
+    assert math.isclose(float(np.sum(empirical)), 1., abs_tol=1e-12)
+    assert np.all(np.abs(empirical-ref) <= 5*np.sqrt(ref*(1-ref)/200_000))
+
+
+@pytest.mark.parametrize("name,evidence,p_e,posterior,n", [
+    ("example_vd2", 1, 4.1/13, [1.6/4.1, 1.5/4.1, 1./4.1], 200_000),
+    ("problem1b_spam_bayes", 0, .22, [9/11, 2/11], 250_000),
+])
+def test_src_bayes(name, evidence, p_e, posterior, n):
+    from chapters.ch4_probability.src import excercises
+    total, exact, estimated, accepted = getattr(excercises, name)(rng_of(2026))
+    ref = np.array(posterior)
+    assert math.isclose(total[evidence], p_e, rel_tol=1e-12)
+    np.testing.assert_allclose(exact, ref, rtol=1e-12, atol=0)
+    assert 0 < accepted <= n
+    assert abs(accepted-n*p_e) <= 5*math.sqrt(n*p_e*(1-p_e))
+    assert np.shape(estimated) == ref.shape
+    assert np.all(np.abs(estimated-ref) <= 5*np.sqrt(ref*(1-ref)/accepted))
+    assert math.isclose(float(np.sum(estimated)), 1., abs_tol=1e-12)

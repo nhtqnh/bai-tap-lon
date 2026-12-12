@@ -5,20 +5,22 @@ Hàm đặc biệt dùng từ thư viện chuẩn Python: math.lgamma, math.erf,
 Quy ước bài giảng: F(x) = P(X ≤ x) (liên tục phải).
 """
 
+from __future__ import annotations
+
 import math
 from numbers import Real, Integral
 
 import numpy as np
+from numpy.typing import ArrayLike
 
 # Sai số kiểm tra tổng xác suất; spec chưa quy định giá trị cụ thể.
 _PROB_ATOL = 1e-12
 
 
-def _validate_integer(value, name, *, minimum=None, maximum=None):
-    """Kiểm tra value nguyên, thuộc [minimum, maximum] nếu có giới hạn.
-
-    Trả về int Python. TypeError nếu sai kiểu hoặc bool;
-    ValueError nếu ngoài miền. None nghĩa là không đặt giới hạn tương ứng.
+def _validate_integer(value: int, name: str, *, minimum: int | None = None, maximum: int | None = None) -> int:
+    """value là số nguyên cần kiểm tra; name dùng trong thông báo lỗi; minimum/maximum là
+    cận bao gồm, None bỏ cận. Trả int Python, từ chối bool. TypeError nếu sai kiểu,
+    ValueError nếu ngoài cận. Số phép kiểm tra cố định.
     """
     if isinstance(value, (bool, np.bool_)) or not isinstance(value, Integral):
         raise TypeError(f"{name} must be an integer")
@@ -28,12 +30,10 @@ def _validate_integer(value, name, *, minimum=None, maximum=None):
     return value
 
 
-def _validate_real(value, name, *, finite=True):
-    """Kiểm tra số thực vô hướng, trả về float.
-
-    finite=False cho phép ±inf (ví dụ đối số CDF), không cho NaN.
-    TypeError nếu sai kiểu hoặc bool; ValueError nếu không hữu hạn
-    khi finite=True, hoặc NaN, hoặc vượt miền biểu diễn float.
+def _validate_real(value: float, name: str, *, finite: bool = True) -> float:
+    """value là số thực vô hướng, name dùng báo lỗi; finite=False cho phép vô cực nhưng
+    không NaN. Trả float; từ chối bool, sai kiểu (TypeError), NaN hoặc ngoài miền float
+    (ValueError). Số phép kiểm tra cố định.
     """
     if isinstance(value, (bool, np.bool_)) or not isinstance(value, Real):
         raise TypeError(f"{name} must be a real number")
@@ -46,10 +46,10 @@ def _validate_real(value, name, *, finite=True):
     return value
 
 
-def _validate_probability(value, name):
-    """Kiểm tra 0 <= value <= 1; trả về float, kể cả hai biên.
-
-    TypeError nếu sai kiểu; ValueError nếu ngoài miền hoặc không hữu hạn.
+def _validate_probability(value: float, name: str) -> float:
+    """value là xác suất, name dùng báo lỗi. Trả float trong [0,1], gồm cả hai đầu mút.
+    TypeError nếu sai kiểu, ValueError nếu ngoài miền hoặc không hữu hạn. Số phép kiểm
+    tra cố định.
     """
     value = _validate_real(value, name)
     if not 0.0 <= value <= 1.0:
@@ -57,12 +57,11 @@ def _validate_probability(value, name):
     return value
 
 
-def _as_real_array(values, name, *, ndim=None, finite=True):
-    """Chuyển dữ liệu số thực thành bản sao ndarray float64, giữ shape.
-
-    ndim: số chiều yêu cầu hoặc None. finite=False cho phép ±inf.
-    TypeError nếu chứa kiểu không phải số thực; ValueError nếu shape
-    không hợp lệ, chứa NaN hoặc vô cực khi yêu cầu hữu hạn.
+def _as_real_array(values: ArrayLike, name: str, *, ndim: int | None = None, finite: bool = True) -> np.ndarray:
+    """values là dữ liệu thực, name dùng báo lỗi; ndim là số chiều yêu cầu hoặc None;
+    finite=False cho phép vô cực. Trả bản sao float64 giữ shape, kể cả mảng rỗng.
+    TypeError nếu phần tử sai kiểu, ValueError nếu sai chiều, NaN hoặc ngoài miền. Thời
+    gian và bộ nhớ O(N) với N phần tử.
     """
     # Kiểm tra trước khi NumPy có thể ép chuỗi/bool thành số.
     raw = np.asarray(values, dtype=object)
@@ -79,11 +78,10 @@ def _as_real_array(values, name, *, ndim=None, finite=True):
     return arr
 
 
-def _validate_probability_vector(values, name):
-    """Trả về vector float64 không rỗng, 0 <= p_i <= 1, sum(p_i)=1.
-
-    Không chuẩn hóa đầu vào. TypeError nếu sai kiểu; ValueError nếu
-    sai shape, miền xác suất hoặc tổng lệch 1 quá _PROB_ATOL.
+def _validate_probability_vector(values: ArrayLike, name: str) -> np.ndarray:
+    """values là vector xác suất, name dùng báo lỗi. Trả bản sao float64 không rỗng, mỗi p
+    trong [0,1], tổng bằng 1 trong sai số _PROB_ATOL; không chuẩn hóa. TypeError nếu sai
+    kiểu, ValueError nếu sai miền hoặc shape. O(N) thời gian và bộ nhớ.
     """
     p = _as_real_array(values, name, ndim=1)
     if p.size == 0 or np.any((p < 0) | (p > 1)):
@@ -93,12 +91,11 @@ def _validate_probability_vector(values, name):
     return p
 
 
-def _validate_probability_table(values, name, *, shape=None, conditional=False):
-    """Trả về bảng xác suất float64 hai chiều không rỗng.
-
-    conditional=True: tổng từng hàng bằng 1; False: tổng toàn bảng bằng 1.
-    shape: kích thước yêu cầu hoặc None. Không tự chuẩn hóa.
-    TypeError nếu sai kiểu; ValueError nếu sai shape, miền hoặc tổng.
+def _validate_probability_table(values: ArrayLike, name: str, *, shape: tuple[int, int] | None = None, conditional: bool = False) -> np.ndarray:
+    """values là bảng xác suất, name dùng báo lỗi; shape là kích thước yêu cầu hoặc None;
+    conditional=True kiểm tổng từng hàng, False kiểm tổng toàn bảng. Trả bảng float64
+    không rỗng, không chuẩn hóa. TypeError nếu sai kiểu, ValueError nếu sai shape, miền
+    hoặc tổng. O(m*n) thời gian và bộ nhớ.
     """
     p = _as_real_array(values, name, ndim=2)
     if p.size == 0 or (shape is not None and p.shape != shape):
@@ -111,33 +108,61 @@ def _validate_probability_table(values, name, *, shape=None, conditional=False):
     return p
 
 
-def _validate_rng(rng):
-    """Trả về chính Generator được truyền vào; TypeError nếu sai kiểu.
-
-    Không tạo generator mới, không thay đổi seed hoặc trạng thái RNG.
+def _validate_rng(rng: np.random.Generator) -> np.random.Generator:
+    """rng là Generator do người gọi cung cấp. Trả chính rng, không đổi trạng thái hay
+    seed. TypeError nếu sai kiểu. O(1).
     """
     if not isinstance(rng, np.random.Generator):
         raise TypeError("rng must be a numpy.random.Generator")
     return rng
 
 
-def _validate_size(size, *, allow_tuple=True):
-    """Trả về int hoặc tuple[int, ...] gồm các kích thước không âm.
-
-    allow_tuple=False chỉ nhận số nguyên. Cho phép kích thước 0.
-    TypeError nếu sai kiểu/bool; ValueError nếu có chiều âm.
+def _validate_size(size: int | tuple[int, ...], *, allow_tuple: bool = True) -> int | tuple[int, ...]:
+    """size là số nguyên hoặc tuple kích thước không âm; allow_tuple=False chỉ nhận số
+    nguyên. Trả int hoặc tuple int; cho phép 0 và tuple rỗng. TypeError nếu sai kiểu
+    hoặc bool, ValueError nếu chiều âm. O(r) với r số chiều, O(1) nếu size nguyên.
     """
     if allow_tuple and isinstance(size, tuple):
         return tuple(_validate_integer(v, "size dimension", minimum=0) for v in size)
     return _validate_integer(size, "size", minimum=0)
 
 
-def _validate_covariance(mu, cov):
-    """Kiểm tra mu shape (d,), cov shape (d,d), đối xứng xác định dương.
+def _cholesky(cov: np.ndarray) -> np.ndarray:
+    """cov là ma trận đối xứng hữu hạn (d,d) đã kiểm tra. Tính L sao cho cov=L@L.T:
+    L[i,i]=sqrt(cov[i,i]-sum(L[i,k]²)); L[i,j]=(cov[i,j]-sum(L[i,k]*L[j,k]))/L[j,j],
+    tổng theo k<j (j=i trên đường chéo). Trả L tam giác dưới float64, không sửa cov.
+    ValueError nếu pivot không dương hoặc không hữu hạn. O(d³) thời gian, O(d²) bộ nhớ.
+    """
+    d = cov.shape[0]
+    L = np.zeros_like(cov, dtype=np.float64)
+    for i in range(d):
+        for j in range(i + 1):
+            residual = float(cov[i, j]) - float(L[i, :j] @ L[j, :j])
+            if i == j:
+                if residual <= 0 or not math.isfinite(residual):
+                    raise ValueError("cov must be positive definite")
+                L[i, j] = math.sqrt(residual)
+            else:
+                L[i, j] = residual / L[j, j]
+    return L
 
-    Trả về (mu, cov, L) dạng float64, với cov = L @ L.T (Cholesky).
-    TypeError nếu sai kiểu; ValueError nếu sai shape, không hữu hạn,
-    không đối xứng hoặc không xác định dương. Không sửa dữ liệu gốc.
+
+def _forward_substitution(L: np.ndarray, rhs: np.ndarray) -> np.ndarray:
+    """L là ma trận tam giác dưới đã kiểm tra, đường chéo dương; rhs có shape (d,m). Tính
+    z[i]=(rhs[i]-L[i,:i]@z[:i])/L[i,i]. Trả z float64 (d,m), kể cả m=0. Giả định đầu vào
+    hợp lệ. O(d²*m+d) thời gian, O(d*m) bộ nhớ.
+    """
+    z = np.empty_like(rhs, dtype=np.float64)
+    for i in range(L.shape[0]):
+        z[i] = (rhs[i] - L[i, :i] @ z[:i]) / L[i, i]
+    return z
+
+
+def _validate_covariance(mu: ArrayLike, cov: ArrayLike) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """mu là vector kỳ vọng (d,), cov là ma trận (d,d). Trả (mu,cov,L) float64, cov=L@L.T;
+    d>0, đối xứng chính xác và xác định dương. TypeError nếu sai kiểu, ValueError nếu
+    sai shape, không hữu hạn hoặc không SPD. Không sửa đầu vào. O(d³) thời gian, O(d²)
+    bộ nhớ.
     """
     mu = _as_real_array(mu, "mu", ndim=1)
     cov = _as_real_array(cov, "cov", ndim=2)
@@ -145,33 +170,43 @@ def _validate_covariance(mu, cov):
         raise ValueError("mu and cov have incompatible shapes")
     if not np.array_equal(cov, cov.T):
         raise ValueError("cov must be symmetric")
-    try:
-        L = np.linalg.cholesky(cov)
-    except np.linalg.LinAlgError as exc:
-        raise ValueError("cov must be positive definite") from exc
+    L = _cholesky(cov)
     return mu, cov, L
 
 # §3 — Combinatorics
 
-def permutations(n):
-    """Return n! as Python int for nonnegative integer n; TypeError for wrong type, ValueError for negative n."""
+def permutations(n: int) -> int:
+    """n là số phần tử nguyên không âm. Trả n! bằng math.factorial dưới dạng int chính xác;
+    0!=1. TypeError nếu sai kiểu, ValueError nếu n âm. Chi phí phụ thuộc thuật toán
+    factorial và kích thước số nguyên; tích có n thừa số.
+    """
     return math.factorial(_validate_integer(n, 'n', minimum=0))
 
 
-def _nk(n, k):
-    """Validate integer n >= 0 and 0 <= k <= n; return both as ints."""
+def _nk(n: int, k: int) -> tuple[int, int]:
+    """n là tổng số phần tử, k là số chọn; yêu cầu 0<=k<=n, cả hai nguyên. Trả (n,k) dạng
+    int, chấp nhận n=k=0. TypeError nếu sai kiểu, ValueError nếu ngoài miền. O(1) phép
+    kiểm tra.
+    """
     n = _validate_integer(n, 'n', minimum=0)
     return n, _validate_integer(k, 'k', minimum=0, maximum=n)
 
 
-def arrangements(n, k):
-    """Return n!/(n-k)! as int by multiplication; invalid types raise TypeError, invalid domain ValueError."""
+def arrangements(n: int, k: int) -> int:
+    """n là tổng số phần tử, k là số chọn có thứ tự, 0<=k<=n. Trả A(n,k)=n!/(n-k)! bằng
+    tích k thừa số nguyên; k=0 trả 1. TypeError nếu sai kiểu, ValueError nếu ngoài miền.
+    O(k) phép nhân, chi phí bit phụ thuộc độ lớn kết quả.
+    """
     n, k = _nk(n, k)
     return math.prod(range(n-k+1, n+1))
 
 
-def comb(n, k):
-    """Return exact integer C(n,k) using C(n,i)=C(n,i-1)*(n-i+1)//i; TypeError for nonintegers, ValueError outside 0<=k<=n."""
+def comb(n: int, k: int) -> int:
+    """n là tổng số phần tử, k là số chọn, 0<=k<=n. Trả C(n,k) nguyên chính xác bằng truy
+    hồi C(n,i)=C(n,i-1)*(n-i+1)//i, dùng đối xứng. k=0 hoặc k=n trả 1. TypeError nếu sai
+    kiểu, ValueError nếu ngoài miền. min(k,n-k) vòng lặp; chi phí bit phụ thuộc độ lớn
+    số nguyên.
+    """
     n, k = _nk(n, k)
     k = min(k, n-k)
     result = 1
@@ -180,16 +215,22 @@ def comb(n, k):
     return result
 
 
-def log_comb(n, k):
-    """Return float ln C(n,k) via lgamma differences; TypeError for nonintegers, ValueError outside 0<=k<=n."""
+def log_comb(n: int, k: int) -> float:
+    """n,k là số nguyên với 0<=k<=n. Trả ln C(n,k) dạng float bằng hiệu
+    lgamma(n+1)-lgamma(n-k+1)-lgamma(k+1), dùng đối xứng. k=0 hoặc n trả 0. TypeError
+    nếu sai kiểu, ValueError nếu ngoài miền. Số lời gọi lgamma cố định.
+    """
     n, k = _nk(n, k)
     k = min(k, n-k)
     return 0.0 if k == 0 else math.lgamma(n+1)-math.lgamma(n-k+1)-math.lgamma(k+1)
 
 # §4 — Bayes
 
-def _bayes_inputs(priors, likelihoods):
-    """Validate prior vector and conditional probability rows; return float64 arrays."""
+def _bayes_inputs(priors: ArrayLike, likelihoods: ArrayLike) -> tuple[np.ndarray, np.ndarray]:
+    """priors là vector (m,), likelihoods là bảng (m,r) có tổng từng hàng bằng 1. Trả hai
+    bản sao float64; không rỗng, số hàng phải khớp. TypeError nếu sai kiểu, ValueError
+    nếu sai miền/shape/tổng. O(m*r) thời gian và bộ nhớ.
+    """
     p = _validate_probability_vector(priors, 'priors')
     l = _validate_probability_table(likelihoods, 'likelihoods', conditional=True)
     if l.shape[0] != p.size:
@@ -197,14 +238,21 @@ def _bayes_inputs(priors, likelihoods):
     return p, l
 
 
-def total_probability(priors, likelihoods):
-    """Return shape (n,) prior-weighted likelihood sums for priors (m,) and likelihoods (m,n); TypeError for types, ValueError for invalid tables."""
+def total_probability(priors: ArrayLike, likelihoods: ArrayLike) -> np.ndarray:
+    """priors (m,) là xác suất giả thuyết, likelihoods (m,r) là xác suất quan sát có điều
+    kiện. Trả vector float64 (r,) với P(E_j)=sum_i p_i*l_ij; xác suất 0 được phép.
+    TypeError/ValueError nếu đầu vào không hợp lệ. O(m*r) thời gian và bộ nhớ kiểm tra.
+    """
     p, l = _bayes_inputs(priors, likelihoods)
     return p @ l
 
 
-def bayes_posterior(priors, likelihoods, evidence):
-    """Return posterior vector p_i*l_i,e / sum(p*l_e); evidence is a column index. TypeError for types, ValueError for invalid inputs or zero evidence probability."""
+def bayes_posterior(priors: ArrayLike, likelihoods: ArrayLike, evidence: int) -> np.ndarray:
+    """priors (m,), likelihoods (m,r), evidence là chỉ số cột nguyên từ 0 đến r-1. Trả
+    vector hậu nghiệm p_i*l_ie/sum(p*l_e), tính trong miền log và dịch theo max.
+    TypeError nếu sai kiểu, ValueError nếu sai miền hoặc P(E)=0. O(m*r) thời gian và bộ
+    nhớ gồm kiểm tra.
+    """
     p, l = _bayes_inputs(priors, likelihoods)
     e = _validate_integer(evidence, 'evidence', minimum=0, maximum=l.shape[1]-1)
     with np.errstate(divide='ignore'):
@@ -215,8 +263,13 @@ def bayes_posterior(priors, likelihoods, evidence):
     return w/w.sum()
 
 
-def simulate_bayes(priors, likelihoods, evidence, n_samples, rng):
-    """Draw hypotheses then conditional observations using rng.random; return (posterior frequencies, accepted int count). TypeError for types, ValueError for invalid inputs or no accepted samples."""
+def simulate_bayes(priors: ArrayLike, likelihoods: ArrayLike, evidence: int, n_samples: int, rng: np.random.Generator) -> tuple[np.ndarray, int]:
+    """priors (m,), likelihoods (m,r), evidence là chỉ số cột; n_samples=N>0 nguyên; rng là
+    Generator. Sinh giả thuyết và quan sát bằng CDF ngược, đếm tần suất giả thuyết trong
+    mẫu khớp evidence. Trả (vector hậu nghiệm float64 (m,), số mẫu khớp int).
+    TypeError/ValueError nếu đầu vào sai; ValueError nếu không mẫu nào khớp.
+    O(m*r+N*m+N*log(m+1)+N*log(r+1)) thời gian, O(m*r+N) bộ nhớ.
+    """
     p, l = _bayes_inputs(priors, likelihoods)
     e = _validate_integer(evidence, 'evidence', minimum=0, maximum=l.shape[1]-1)
     n = _validate_integer(n_samples, 'n_samples', minimum=1)
@@ -236,12 +289,19 @@ def simulate_bayes(priors, likelihoods, evidence, n_samples, rng):
 
 # §5 — Discrete distributions
 
-def _binom_inputs(n,p):
+def _binom_inputs(n: int, p: float) -> tuple[int, float]:
+    """n là số phép thử nguyên không âm, p là xác suất thành công trong [0,1]. Trả
+    (int,float), gồm n=0 và p=0/1. TypeError nếu sai kiểu, ValueError nếu ngoài miền.
+    O(1).
+    """
     return _validate_integer(n,'n',minimum=0), _validate_probability(p,'p')
 
 
-def most_likely_successes(n, p):
-    """Return ascending tuple of binomial modes using (n+1)*p; TypeError for types, ValueError for invalid n or p."""
+def most_likely_successes(n: int, p: float) -> tuple[int, ...]:
+    """n là số phép thử nguyên không âm, p trong [0,1]. Trả tuple mode tăng dần:
+    floor((n+1)*p), hoặc hai mode k-1,k khi (n+1)*p gần số nguyên k trong sai số 2 ulp.
+    n=0 hoặc p=0 trả (0,), p=1 trả (n,). TypeError/ValueError nếu sai đầu vào. O(1).
+    """
     n,p = _binom_inputs(n,p)
     if n == 0 or p == 0: return (0,)
     if p == 1: return (n,)
@@ -251,16 +311,24 @@ def most_likely_successes(n, p):
     return (min(n,math.floor(a)),)
 
 
-def binom_pmf(n, p, k):
-    """Return C(n,k)*p**k*(1-p)**(n-k) in log space; zero outside support. TypeError for types, ValueError for invalid n,p."""
+def binom_pmf(n: int, p: float, k: int) -> float:
+    """n nguyên không âm, p trong [0,1], k nguyên là số thành công. Trả
+    C(n,k)*p^k*(1-p)^(n-k) dạng float, tính qua log_comb và log1p. k ngoài [0,n] trả 0;
+    p=0/1 là phân phối suy biến. TypeError/ValueError nếu sai đầu vào. Số phép tính đặc
+    biệt cố định.
+    """
     n,p = _binom_inputs(n,p); k = _validate_integer(k,'k')
     if not 0 <= k <= n: return 0.0
     if p == 0 or p == 1: return float(k == (n if p == 1 else 0))
     return min(1.0, math.exp(log_comb(n,k)+k*math.log(p)+(n-k)*math.log1p(-p)))
 
 
-def binom_cdf(n, p, x):
-    """Return sum of binomial masses through floor(x), with exact support boundaries; TypeError for types, ValueError for invalid n,p or NaN x."""
+def binom_cdf(n: int, p: float, x: float) -> float:
+    """n nguyên không âm, p trong [0,1], x là ngưỡng thực (cho phép vô cực). Trả P(X<=x)
+    dạng float bằng truy hồi PMF ở đuôi dưới hoặc 1 trừ đuôi trên. x<0 trả 0, x>=n trả
+    1; xử lý riêng p=0/1. TypeError/ValueError nếu sai đầu vào hoặc NaN. O(n) thời gian
+    và bộ nhớ trong trường hợp xấu nhất.
+    """
     n,p = _binom_inputs(n,p); x = _validate_real(x,'x',finite=False)
     if x < 0: return 0.0
     if x >= n: return 1.0
@@ -281,8 +349,13 @@ def binom_cdf(n, p, x):
     return max(0.0,1-math.fsum(terms))
 
 
-def hypergeom_pmf(n, M, N, k):
-    """Return C(M,k)*C(N-M,n-k)/C(N,n) as float; n sample size, M successes, N population. Nonintegral or unsupported k returns zero; invalid population parameters raise TypeError/ValueError."""
+def hypergeom_pmf(n: int, M: int, N: int, k: float) -> float:
+    """N là kích thước tổng thể nguyên dương, M số phần tử thành công, n số lấy không hoàn
+    lại, 0<=M,n<=N; k là số thành công thực. Trả C(M,k)*C(N-M,n-k)/C(N,n) dạng float. k
+    không nguyên hoặc ngoài hỗ trợ trả 0; n=0 cho khối lượng 1 tại k=0.
+    TypeError/ValueError nếu sai tham số. O(N) vòng lặp tối đa, chi phí bit phụ thuộc tổ
+    hợp.
+    """
     N = _validate_integer(N,'N',minimum=1)
     M = _validate_integer(M,'M',minimum=0,maximum=N)
     n = _validate_integer(n,'n',minimum=0,maximum=N)
@@ -293,21 +366,32 @@ def hypergeom_pmf(n, M, N, k):
     return comb(M,k)*comb(N-M,n-k)/comb(N,n)
 
 
-def _rate(lam, positive=False):
+def _rate(lam: float, positive: bool = False) -> float:
+    """lam là cường độ hữu hạn không âm; positive=True yêu cầu lam>0. Trả float. TypeError
+    nếu sai kiểu, ValueError nếu ngoài miền. O(1).
+    """
     lam = _validate_real(lam,'lam')
     if lam < 0 or (positive and lam == 0): raise ValueError('invalid rate')
     return lam
 
 
-def poisson_pmf(lam, k):
-    """Return exp(-lam)*lam**k/k! using logarithms; lam finite nonnegative, k nonnegative integer. Invalid types/domains raise TypeError/ValueError."""
+def poisson_pmf(lam: float, k: int) -> float:
+    """lam là cường độ hữu hạn không âm, k là số đếm nguyên không âm. Trả
+    exp(-lam+k*log(lam)-lgamma(k+1)) dạng float. lam=0 trả 1 tại k=0, còn lại 0.
+    TypeError/ValueError nếu sai đầu vào. Số phép tính đặc biệt cố định.
+    """
     lam = _rate(lam); k = _validate_integer(k,'k',minimum=0)
     if lam == 0: return float(k==0)
     return math.exp(-lam+k*math.log(lam)-math.lgamma(k+1))
 
 
-def poisson_cdf(lam, x):
-    """Return sum of Poisson masses through floor(x); negative x gives zero, +inf gives one. Invalid types/domains raise TypeError/ValueError."""
+def poisson_cdf(lam: float, x: float) -> float:
+    """lam là cường độ hữu hạn không âm, x là ngưỡng thực, cho phép vô cực. Trả P(X<=x)
+    dạng float, truy hồi từ PMF tại floor(x) hoặc đuôi trên; dừng khi số hạng bằng 0
+    hoặc rất nhỏ so với số hạng đầu. x<0 trả 0; x=+inf hoặc lam=0 với x>=0 trả 1.
+    TypeError/ValueError nếu sai đầu vào. O(t) thời gian và bộ nhớ với t số hạng thực
+    tế.
+    """
     lam = _rate(lam); x = _validate_real(x,'x',finite=False)
     if x < 0: return 0.0
     if x == math.inf or lam == 0: return 1.0
@@ -326,82 +410,131 @@ def poisson_cdf(lam, x):
     return max(0.0,1-math.fsum(terms))
 
 
-def poisson_mode(lam):
-    """Return tuple of Poisson modes: floor(lam), or two adjacent modes for positive integral lam; invalid rate raises TypeError/ValueError."""
+def poisson_mode(lam: float) -> tuple[int, ...]:
+    """lam là cường độ hữu hạn không âm. Trả tuple mode: floor(lam), hoặc (lam-1,lam) nếu
+    lam nguyên dương; lam=0 trả (0,). TypeError/ValueError nếu sai đầu vào. O(1).
+    """
     lam = _rate(lam); k = math.floor(lam)
     return (k-1,k) if lam>0 and lam.is_integer() else (k,)
 
 # §6 — Continuous distributions
 
-def _normal_params(mu,sigma):
+def _normal_params(mu: float, sigma: float) -> tuple[float, float]:
+    """mu là kỳ vọng hữu hạn, sigma là độ lệch chuẩn hữu hạn dương. Trả hai float.
+    TypeError nếu sai kiểu, ValueError nếu ngoài miền. O(1).
+    """
     mu = _validate_real(mu,'mu'); sigma = _validate_real(sigma,'sigma')
     if sigma<=0: raise ValueError('sigma must be positive')
     return mu,sigma
 
 
-def _scalar_or_array(y):
+def _scalar_or_array(y: ArrayLike) -> float | np.ndarray:
+    """y là kết quả số đã tính. Trả float nếu vô hướng (0 chiều), nếu không trả ndarray
+    float64 giữ shape, kể cả rỗng. Giả định dữ liệu số hợp lệ. O(N) tối đa khi cần
+    chuyển dtype.
+    """
     return float(y) if np.ndim(y)==0 else np.asarray(y,dtype=np.float64)
 
 
-def normal_pdf(x, mu, sigma):
-    """Return exp(-z²/2)/(sigma*sqrt(2*pi)), z=(x-mu)/sigma. Scalar x -> float; array x -> same shape; scalar parameters. Invalid types/domains raise TypeError/ValueError."""
+def normal_pdf(x: ArrayLike, mu: float, sigma: float) -> float | np.ndarray:
+    """Tính exp(-z²/2)/(sigma*sqrt(2*pi)), z=(x-mu)/sigma. x là điểm đánh giá thực hoặc
+    mảng thực; mu hữu hạn, sigma>0 hữu hạn là tham số vô hướng. Trả float hoặc ndarray
+    float64 cùng shape x. Biên: x=±inf cho 0. TypeError nếu sai kiểu, ValueError nếu sai
+    miền hoặc NaN. O(N) thời gian và bộ nhớ với N phần tử x.
+    """
     mu,sigma = _normal_params(mu,sigma); x = _as_real_array(x,'x',finite=False)
     with np.errstate(over='ignore',under='ignore'):
         return _scalar_or_array(np.exp(-0.5*((x-mu)/sigma)**2)/math.sqrt(2*math.pi)/sigma)
 
 
-def normal_cdf(x, mu, sigma):
-    """Return 0.5*erfc(-(x-mu)/(sigma*sqrt(2))) for stable tails. Scalar x -> float, array -> same shape. Invalid types/domains raise TypeError/ValueError."""
+def normal_cdf(x: ArrayLike, mu: float, sigma: float) -> float | np.ndarray:
+    """Tính 0.5*erfc(-(x-mu)/(sigma*sqrt(2))). x là điểm đánh giá thực hoặc mảng thực; mu
+    hữu hạn, sigma>0 hữu hạn là tham số vô hướng. Trả float hoặc ndarray float64 cùng
+    shape x. Biên: x=-inf/+inf cho 0/1. TypeError nếu sai kiểu, ValueError nếu sai miền
+    hoặc NaN. O(N) thời gian và bộ nhớ với N phần tử x.
+    """
     mu,sigma = _normal_params(mu,sigma); x = _as_real_array(x,'x',finite=False)
     z = (x-mu)/sigma
     return _scalar_or_array(np.vectorize(lambda t: 0.5*math.erfc(-t/math.sqrt(2)),otypes=[float])(z))
 
 
-def _interval(a,b):
+def _interval(a: float, b: float) -> tuple[float, float]:
+    """a,b là hai đầu mút hữu hạn với a<b. Trả hai float. TypeError nếu sai kiểu,
+    ValueError nếu a>=b hoặc không hữu hạn. O(1).
+    """
     a = _validate_real(a,'a'); b = _validate_real(b,'b')
     if a>=b: raise ValueError('a must be less than b')
     return a,b
 
 
-def uniform_pdf(x, a, b):
-    """Return 1/(b-a) on [a,b], zero outside; scalar x -> float, array -> same shape. Invalid types/domains raise TypeError/ValueError."""
+def uniform_pdf(x: ArrayLike, a: float, b: float) -> float | np.ndarray:
+    """Tính 1/(b-a) trên [a,b], 0 ngoài khoảng. x là điểm đánh giá thực hoặc mảng thực; a<b
+    hữu hạn là tham số vô hướng. Trả float hoặc ndarray float64 cùng shape x. Biên: hai
+    đầu mút thuộc hỗ trợ. TypeError nếu sai kiểu, ValueError nếu sai miền hoặc NaN. O(N)
+    thời gian và bộ nhớ với N phần tử x.
+    """
     a,b = _interval(a,b); x = _as_real_array(x,'x',finite=False)
     return _scalar_or_array(np.where((x>=a)&(x<=b),1/(b-a),0.0))
 
 
-def uniform_cdf(x, a, b):
-    """Return clipped (x-a)/(b-a), scalar or same-shape array. Invalid types/domains raise TypeError/ValueError."""
+def uniform_cdf(x: ArrayLike, a: float, b: float) -> float | np.ndarray:
+    """Tính clip((x-a)/(b-a),0,1). x là điểm đánh giá thực hoặc mảng thực; a<b hữu hạn là
+    tham số vô hướng. Trả float hoặc ndarray float64 cùng shape x. Biên: x<=a cho 0,
+    x>=b cho 1. TypeError nếu sai kiểu, ValueError nếu sai miền hoặc NaN. O(N) thời gian
+    và bộ nhớ với N phần tử x.
+    """
     a,b = _interval(a,b); x = _as_real_array(x,'x',finite=False)
     return _scalar_or_array(np.clip((x-a)/(b-a),0,1))
 
 
-def expon_pdf(x, lam):
-    """Return lam*exp(-lam*x) for x>=0, else zero; scalar or same-shape array. Invalid types/domains raise TypeError/ValueError."""
+def expon_pdf(x: ArrayLike, lam: float) -> float | np.ndarray:
+    """Tính lam*exp(-lam*x) khi x>=0, 0 nếu x<0. x là điểm đánh giá thực hoặc mảng thực;
+    lam>0 hữu hạn là tham số vô hướng. Trả float hoặc ndarray float64 cùng shape x.
+    Biên: x=0 cho lam, +inf cho 0. TypeError nếu sai kiểu, ValueError nếu sai miền hoặc
+    NaN. O(N) thời gian và bộ nhớ với N phần tử x.
+    """
     lam = _rate(lam,True); x = _as_real_array(x,'x',finite=False)
     return _scalar_or_array(np.where(x>=0,lam*np.exp(-lam*np.maximum(x,0)),0.0))
 
 
-def expon_cdf(x, lam):
-    """Return -expm1(-lam*x) for x>=0, else zero; scalar or same-shape array. Invalid types/domains raise TypeError/ValueError."""
+def expon_cdf(x: ArrayLike, lam: float) -> float | np.ndarray:
+    """Tính -expm1(-lam*max(x,0)). x là điểm đánh giá thực hoặc mảng thực; lam>0 hữu hạn là
+    tham số vô hướng. Trả float hoặc ndarray float64 cùng shape x. Biên: x<=0 cho 0,
+    +inf cho 1. TypeError nếu sai kiểu, ValueError nếu sai miền hoặc NaN. O(N) thời gian
+    và bộ nhớ với N phần tử x.
+    """
     lam = _rate(lam,True); x = _as_real_array(x,'x',finite=False)
     return _scalar_or_array(-np.expm1(-lam*np.maximum(x,0)))
 
 # §7 — Sampling
 
-def sample_uniform(a, b, size, rng):
-    """Return float64 array of shape size via a+(b-a)*U; rng must be Generator. Invalid types/domains raise TypeError/ValueError."""
+def sample_uniform(a: float, b: float, size: int | tuple[int, ...], rng: np.random.Generator) -> np.ndarray:
+    """Sinh mẫu bằng a+(b-a)*U; a<b hữu hạn. size là int hoặc tuple chiều không âm, rng là
+    Generator cung cấp U (và V nếu cần) đều trên [0,1). Trả ndarray float64 theo size,
+    cho phép chiều 0. Biên: U=0 cho a. TypeError/ValueError nếu đầu vào sai. O(N+r) thời
+    gian kỳ vọng và O(N+r) bộ nhớ với N mẫu, r số chiều.
+    """
     a,b = _interval(a,b); size = _validate_size(size); rng = _validate_rng(rng)
     return np.asarray(a+(b-a)*rng.random(size),dtype=np.float64)
 
 
-def sample_exponential(lam, size, rng):
-    """Return float64 array of shape size via -log1p(-U)/lam; U=0 gives zero. Invalid types/domains raise TypeError/ValueError."""
+def sample_exponential(lam: float, size: int | tuple[int, ...], rng: np.random.Generator) -> np.ndarray:
+    """Sinh mẫu bằng -log1p(-U)/lam; lam>0 hữu hạn. size là int hoặc tuple chiều không âm,
+    rng là Generator cung cấp U (và V nếu cần) đều trên [0,1). Trả ndarray float64 theo
+    size, cho phép chiều 0. Biên: U=0 cho 0. TypeError/ValueError nếu đầu vào sai.
+    O(N+r) thời gian kỳ vọng và O(N+r) bộ nhớ với N mẫu, r số chiều.
+    """
     lam = _rate(lam,True); size = _validate_size(size); rng = _validate_rng(rng)
     return np.asarray(-np.log1p(-rng.random(size))/lam,dtype=np.float64)
 
 
-def sample_normal(mu, sigma, size, rng):
-    """Return float64 array of shape size using paired Box–Muller transforms; resample zero U1. Invalid types/domains raise TypeError/ValueError."""
+def sample_normal(mu: float, sigma: float, size: int | tuple[int, ...], rng: np.random.Generator) -> np.ndarray:
+    """Sinh mẫu bằng Box–Muller: r=sqrt(-2*log(U)), theta=2*pi*V; mu+sigma*r*cos(theta)
+    hoặc sin(theta); mu hữu hạn, sigma>0 hữu hạn. size là int hoặc tuple chiều không âm,
+    rng là Generator cung cấp U (và V nếu cần) đều trên [0,1). Trả ndarray float64 theo
+    size, cho phép chiều 0. Biên: lấy lại U=0, bỏ mẫu dư nếu N lẻ. TypeError/ValueError
+    nếu đầu vào sai. O(N+r) thời gian kỳ vọng và O(N+r) bộ nhớ với N mẫu, r số chiều.
+    """
     mu,sigma = _normal_params(mu,sigma); size = _validate_size(size); rng = _validate_rng(rng)
     shape = (size,) if isinstance(size,int) else size
     n = math.prod(shape); pairs = (n+1)//2
@@ -413,8 +546,12 @@ def sample_normal(mu, sigma, size, rng):
     return (mu+sigma*z[:n]).reshape(shape)
 
 
-def sample_mvn(mu, cov, size, rng):
-    """Return mu+LZ with cov=L L.T; size=None -> (d,), integer size -> (size,d). Invalid types/domains raise TypeError/ValueError."""
+def sample_mvn(mu: ArrayLike, cov: ArrayLike, size: int | None, rng: np.random.Generator) -> np.ndarray:
+    """mu (d,) là kỳ vọng, cov (d,d) đối xứng xác định dương; size=None hoặc số nguyên
+    không âm; rng là Generator. Sinh Z chuẩn độc lập rồi X=mu+LZ, cov=L@L.T. Trả float64
+    (d,) nếu None, (size,d) nếu nguyên, kể cả (0,d). TypeError/ValueError nếu đầu vào
+    sai. O(d³+N*d²) thời gian, O(d²+N*d) bộ nhớ với N số mẫu (None tương ứng 1).
+    """
     mu,cov,L = _validate_covariance(mu,cov); rng = _validate_rng(rng)
     if size is None: return mu+L@sample_normal(0,1,mu.size,rng)
     size = _validate_size(size,allow_tuple=False)
@@ -422,17 +559,25 @@ def sample_mvn(mu, cov, size, rng):
 
 # §8 — Multivariate density
 
-def mvn_logpdf(x, mu, cov):
-    """Return -d/2*log(2*pi)-sum(log(diag(L)))-||solve(L,x-mu)||²/2. x shape (...,d) -> leading shape, point -> float. Invalid types/domains raise TypeError/ValueError."""
+def mvn_logpdf(x: ArrayLike, mu: ArrayLike, cov: ArrayLike) -> float | np.ndarray:
+    """x là điểm (d,) hoặc batch (...,d), mu (d,), cov (d,d) SPD, tất cả hữu hạn. Tính
+    -d/2*log(2*pi)-sum(log(diag(L)))-sum(z²)/2 với Lz=x-mu bằng thế tiến. Trả float cho
+    một điểm, mảng float64 theo shape đầu của batch, kể cả batch rỗng.
+    TypeError/ValueError nếu đầu vào sai. O(d³+N*d²) thời gian, O(d²+N*d) bộ nhớ.
+    """
     mu,cov,L = _validate_covariance(mu,cov); x = _as_real_array(x,'x')
     if x.ndim<1 or x.shape[-1]!=mu.size: raise ValueError('invalid x shape')
-    z = np.linalg.solve(L,(x-mu).reshape(-1,mu.size).T)
+    z = _forward_substitution(L,(x-mu).reshape(-1,mu.size).T)
     result = -0.5*mu.size*math.log(2*math.pi)-np.log(np.diag(L)).sum()-0.5*np.sum(z*z,axis=0)
     return _scalar_or_array(result.reshape(x.shape[:-1]))
 
 # §9 — Discrete random variable
 
-def _support(values,name):
+def _support(values: ArrayLike, name: str) -> np.ndarray:
+    """values là vector giá trị thực hữu hạn, name dùng báo lỗi. Trả bản sao float64 không
+    rỗng, không trùng. TypeError/ValueError nếu sai kiểu, shape hoặc miền. O(N log(N+1))
+    thời gian do unique, O(N) bộ nhớ.
+    """
     v = _as_real_array(values,name,ndim=1)
     if not v.size or np.unique(v).size!=v.size: raise ValueError('support must be nonempty and unique')
     return v
@@ -440,32 +585,45 @@ def _support(values,name):
 
 class DiscreteRV:
     """Finite discrete distribution; values and probabilities are equal-length vectors. Invalid types raise TypeError, invalid tables ValueError."""
-    def __init__(self, values, probabilities):
+    def __init__(self, values: ArrayLike, probabilities: ArrayLike) -> None:
+        """values là hỗ trợ thực hữu hạn không trùng, probabilities là vector xác suất cùng
+        chiều dài n>0. Sắp xếp hỗ trợ và xác suất tương ứng, lưu bản sao; trả None. Cho
+        phép xác suất 0. TypeError/ValueError nếu đầu vào sai. O(n log(n+1)) thời gian,
+        O(n) bộ nhớ.
+        """
         v = _support(values,'values'); p = _validate_probability_vector(probabilities,'probabilities')
         if v.shape!=p.shape: raise ValueError('incompatible shapes')
         order=np.argsort(v); self.values=v[order]; self.probabilities=p[order]
 
-    def mean(self):
-        """Return float E[X]=sum(x*p)."""
+    def mean(self) -> float:
+        """Tính E[X]=sum(x_i*p_i) từ phân phối của self bằng fsum. Trả float; xác suất 0
+        không đóng góp. O(n) thời gian và bộ nhớ với n điểm hỗ trợ.
+        """
         return math.fsum(self.values*self.probabilities)
 
-    def var(self):
-        """Return float Var(X)=sum(p*(x-E[X])²), avoiding cancellation."""
+    def var(self) -> float:
+        """Tính Var(X)=sum(p_i*(x_i-E[X])²) từ self, không dùng hiệu hai moment. Trả float;
+        phân phối suy biến cho 0. O(n) thời gian và bộ nhớ.
+        """
         return math.fsum(self.probabilities*(self.values-self.mean())**2)
 
-    def std(self):
-        """Return float sqrt(Var(X))."""
+    def std(self) -> float:
+        """Tính sqrt(Var(X)) của self, trả float; phương sai 0 cho 0. O(n) thời gian và bộ
+        nhớ.
+        """
         return math.sqrt(self.var())
 
-    def mode(self):
-        """Return array of all support values attaining maximum probability."""
+    def mode(self) -> np.ndarray:
+        """Trả mảng float64 chứa mọi điểm hỗ trợ của self có xác suất cực đại, theo thứ tự
+        tăng; giữ mọi mode đồng hạng. O(n) thời gian và bộ nhớ.
+        """
         return self.values[self.probabilities==self.probabilities.max()].copy()
 
-    def quantiles(self, alpha):
-        """Return the lower quantile; alpha=0 gives -inf, alpha=1 the largest positive-mass value.
-
-        Use accurately rounded prefix sums to avoid cumulative rounding drift.
-        Invalid alpha raises TypeError or ValueError.
+    def quantiles(self, alpha: float) -> float:
+        """alpha là mức xác suất trong [0,1]. Trả phân vị dưới inf{x:F(x)>=alpha} dạng
+        float; alpha=0 trả -inf, alpha=1 trả điểm lớn nhất có khối lượng dương. Tìm nhị
+        phân trên hỗ trợ dương, tính tổng tiền tố bằng fsum. TypeError/ValueError nếu
+        alpha sai. O(n log(n+1)) thời gian tối đa, O(n) bộ nhớ.
         """
         alpha = _validate_probability(alpha, 'alpha')
         if alpha == 0:
@@ -485,66 +643,102 @@ class DiscreteRV:
                 lo = mid + 1
         return float(v[lo])
 
-    def median(self):
-        """Return float lower quantile at 0.5."""
+    def median(self) -> float:
+        """Trả phân vị dưới mức 0.5 của self dạng float, kể cả khi trung vị không duy nhất.
+        O(n log(n+1)) thời gian tối đa, O(n) bộ nhớ.
+        """
         return self.quantiles(0.5)
 
-    def cdf(self,x):
-        """Return sum of masses at values <= x; scalar or same-shape array. Invalid x raises TypeError/ValueError."""
+    def cdf(self, x: ArrayLike) -> float | np.ndarray:
+        """x là ngưỡng thực hoặc mảng, cho phép vô cực. Tính F(x)=sum(p_i với x_i<=x) bằng
+        tổng tích lũy và tìm nhị phân. Trả float hoặc mảng float64 cùng shape x; dưới hỗ
+        trợ cho 0, từ điểm lớn nhất cho 1. TypeError/ValueError nếu x sai hoặc NaN.
+        O(n+q log(n+1)) thời gian, O(n+q) bộ nhớ với q ngưỡng.
+        """
         x=_as_real_array(x,'x',finite=False)
         c=np.concatenate(([0.0],np.cumsum(self.probabilities))); c[-1]=1.0
         return _scalar_or_array(c[np.searchsorted(self.values,x,side='right')])
 
-    def cv(self):
-        """Return std/abs(mean); zero mean -> inf if std>0, otherwise nan."""
+    def cv(self) -> float:
+        """Tính CV=std/abs(mean) của self, trả float; mean=0 và std>0 trả inf, cả hai bằng
+        0 trả nan. O(n) thời gian và bộ nhớ.
+        """
         m=self.mean(); s=self.std()
         return s/abs(m) if m else (math.inf if s else math.nan)
 
 # §10 — Joint distribution
 class JointDiscrete:
     """Joint finite distribution: unique x/y vectors and joint table shape (len(x),len(y)); invalid types/domains raise TypeError/ValueError."""
-    def __init__(self,x_values,y_values,joint_probabilities):
+    def __init__(self, x_values: ArrayLike, y_values: ArrayLike, joint_probabilities: ArrayLike) -> None:
+        """x_values (m,), y_values (n,) là hỗ trợ thực hữu hạn không trùng;
+        joint_probabilities (m,n) là bảng xác suất tổng 1. Lưu bản sao, giữ thứ tự, trả
+        None; cho phép ô xác suất 0. TypeError/ValueError nếu đầu vào sai. O(m*n+m
+        log(m+1)+n log(n+1)) thời gian, O(m*n) bộ nhớ.
+        """
         self.x_values=_support(x_values,'x_values'); self.y_values=_support(y_values,'y_values')
         self.joint_probabilities=_validate_probability_table(joint_probabilities,'joint_probabilities',shape=(self.x_values.size,self.y_values.size))
 
-    def marginals(self):
-        """Return pair of probability vectors in original x/y order, by row and column sums."""
+    def marginals(self) -> tuple[np.ndarray, np.ndarray]:
+        """Tính p_i=sum_j p_ij và q_j=sum_i p_ij từ self. Trả hai vector float64 theo thứ
+        tự hỗ trợ gốc, kể cả biên xác suất 0. O(m*n) thời gian, O(m+n) bộ nhớ phụ.
+        """
         return self.joint_probabilities.sum(axis=1),self.joint_probabilities.sum(axis=0)
 
-    def E_XY(self):
-        """Return float sum(x_i*y_j*p_ij)."""
+    def E_XY(self) -> float:
+        """Tính E[XY]=sum_ij x_i*y_j*p_ij từ self, trả float; ô xác suất 0 không đóng góp.
+        O(m*n) thời gian, O(m+n) bộ nhớ phụ.
+        """
         return float(self.x_values@self.joint_probabilities@self.y_values)
 
-    def _centered(self):
+    def _centered(self) -> tuple[np.ndarray, np.ndarray]:
+        """Trả hai vector x-E[X], y-E[Y] từ self; dùng xác suất biên, kể cả biến hằng.
+        O(m*n) thời gian, O(m+n) bộ nhớ phụ.
+        """
         p,q=self.marginals(); x=self.x_values; y=self.y_values
         return x-float(x@p),y-float(y@q)
 
-    def cov(self):
-        """Return float covariance via centered product expectation."""
+    def cov(self) -> float:
+        """Tính Cov(X,Y)=sum_ij p_ij*(x_i-E[X])*(y_j-E[Y]) từ self, trả float; biến hằng
+        cho 0 về mặt toán học. O(m*n) thời gian, O(m+n) bộ nhớ phụ.
+        """
         x,y=self._centered(); return float(x@self.joint_probabilities@y)
 
-    def _variances(self):
+    def _variances(self) -> tuple[float, float]:
+        """Trả cặp float Var(X), Var(Y) từ tổng bình phương độ lệch có trọng số biên; biến
+        suy biến có phương sai 0 về mặt toán học. O(m*n) thời gian, O(m+n) bộ nhớ phụ.
+        """
         x,y=self._centered(); p,q=self.marginals(); return float(x*x@p),float(y*y@q)
 
-    def corr(self):
-        """Return covariance divided by product of standard deviations; zero variance -> nan."""
+    def corr(self) -> float:
+        """Tính Cov(X,Y)/sqrt(Var(X)*Var(Y)) từ self, trả float; nếu một phương sai bằng 0
+        trả nan. O(m*n) thời gian, O(m+n) bộ nhớ phụ.
+        """
         a,b=self._variances(); return self.cov()/math.sqrt(a*b) if a and b else math.nan
 
-    def cond_expectation(self,x):
-        """Return E[Y|X=x] from the corresponding row; TypeError for wrong type, ValueError for absent x or zero marginal."""
+    def cond_expectation(self, x: float) -> float:
+        """x là giá trị thực hữu hạn trong hỗ trợ X. Trả E[Y|X=x]=sum_j y_j*p_ij/sum_j p_ij
+        dạng float. TypeError nếu sai kiểu, ValueError nếu x không có hoặc xác suất biên
+        bằng 0. O(m+n) thời gian, O(m) bộ nhớ phụ.
+        """
         x=_validate_real(x,'x'); idx=np.flatnonzero(self.x_values==x)
         if not idx.size: raise ValueError('unknown x')
         p=self.joint_probabilities[idx[0]]; total=p.sum()
         if total==0: raise ValueError('zero marginal probability')
         return float(p@self.y_values/total)
 
-    def portfolio_variance(self,s):
-        """Return variance of sX+(1-s)Y; s in [0,1], invalid s raises TypeError/ValueError."""
+    def portfolio_variance(self, s: float) -> float:
+        """s là tỷ trọng X trong [0,1], Y có tỷ trọng 1-s. Trả Var(sX+(1-s)Y) bằng tổng
+        bình phương độ lệch có trọng số; s=0/1 tương ứng Y/X. TypeError/ValueError nếu s
+        sai. O(m*n) thời gian và bộ nhớ.
+        """
         s=_validate_probability(s,'s'); x,y=self._centered()
         return float(np.sum(self.joint_probabilities*(s*x[:,None]+(1-s)*y[None,:])**2))
 
-    def min_variance_share(self):
-        """Return clipped (Var(Y)-Cov(X,Y))/Var(X-Y); ValueError for nonunique optimum."""
+    def min_variance_share(self) -> float:
+        """Tìm s tối ưu trong [0,1] bằng clip((Var(Y)-Cov(X,Y))/Var(X-Y),0,1), tính qua độ
+        lệch đã định tâm. Trả float, gồm hai biên; ValueError nếu mẫu số bằng 0 (không
+        duy nhất). O(m*n) thời gian và bộ nhớ.
+        """
         x,y=self._centered(); delta=x[:,None]-y[None,:]; p=self.joint_probabilities
         d=float(np.sum(p*delta**2))
         if d==0: raise ValueError('nonunique optimum')
@@ -552,22 +746,30 @@ class JointDiscrete:
 
 # §11 — Bounds
 
-def markov_bound(mu,u):
-    """Return min(1,mu/u) for nonnegative mean mu and positive u; invalid types/domains raise TypeError/ValueError."""
+def markov_bound(mu: float, u: float) -> float:
+    """mu là kỳ vọng hữu hạn không âm của X>=0, u là ngưỡng hữu hạn dương. Trả min(1,mu/u),
+    chặn P(X>=u); mu=0 cho 0. TypeError/ValueError nếu sai đầu vào. O(1).
+    """
     mu=_validate_real(mu,'mu'); u=_validate_real(u,'u')
     if mu<0 or u<=0: raise ValueError('invalid mean or threshold')
     return min(1.0,mu/u)
 
 
-def chebyshev_bound(mu,var,u):
-    """Return min(1,var/u²) for finite mean mu, nonnegative variance var, positive threshold u; invalid types/domains raise TypeError/ValueError."""
+def chebyshev_bound(mu: float, var: float, u: float) -> float:
+    """mu là kỳ vọng hữu hạn, var là phương sai hữu hạn không âm, u là độ lệch hữu hạn
+    dương. Trả min(1,(var/u)/u), chặn P(|X-mu|>=u); var=0 cho 0. TypeError/ValueError
+    nếu sai đầu vào. O(1).
+    """
     _validate_real(mu,'mu'); var=_validate_real(var,'var'); u=_validate_real(u,'u')
     if var<0 or u<=0: raise ValueError('invalid variance or threshold')
     return min(1.0,(var/u)/u)
 
 
-def chernoff_bound_normal(mu,sigma,u):
-    """Return 1 for u<=mu, otherwise exp(-((u-mu)/sigma)²/2); invalid types/domains raise TypeError/ValueError."""
+def chernoff_bound_normal(mu: float, sigma: float, u: float) -> float:
+    """mu hữu hạn, sigma>0 hữu hạn là tham số chuẩn; u là ngưỡng thực, cho phép vô cực. Trả
+    chặn P(X>=u): 1 nếu u<=mu, ngược lại exp(-((u-mu)/sigma)²/2); +inf cho 0.
+    TypeError/ValueError nếu sai đầu vào. O(1).
+    """
     mu,sigma=_normal_params(mu,sigma); u=_validate_real(u,'u',finite=False)
     if u<=mu: return 1.0
     z=(u-mu)/sigma
@@ -576,12 +778,21 @@ def chernoff_bound_normal(mu,sigma,u):
 # §12 — Categorical Naive Bayes
 class CategoricalNaiveBayes:
     """Categorical classifier with empirical class priors and additive smoothing alpha>=0. Categories are inferred per feature; unknown categories raise ValueError."""
-    def __init__(self,alpha=1.0):
+    def __init__(self, alpha: float = 1.0) -> None:
+        """alpha là hệ số làm trơn hữu hạn không âm; alpha=0 không làm trơn. Khởi tạo self
+        chưa huấn luyện, trả None. TypeError nếu sai kiểu, ValueError nếu ngoài miền.
+        O(1).
+        """
         self.alpha=_validate_real(alpha,'alpha')
         if self.alpha<0: raise ValueError('alpha must be nonnegative')
 
-    def fit(self,X,y):
-        """Learn class priors and log((count+alpha)/(class_count+alpha*K)); X (n,f), y (n,). Return self; ValueError for invalid shapes/categories."""
+    def fit(self, X: ArrayLike, y: ArrayLike) -> CategoricalNaiveBayes:
+        """X (n,f) là bảng đặc trưng phân loại, y (n,) là nhãn, n,f>0. Học prior count_c/n
+        và log likelihood log((count_cjv+alpha)/(count_c+alpha*K_j)), K_j là số giá trị
+        quan sát của đặc trưng j. Trả self; alpha=0 cho log(0)=-inf. ValueError nếu
+        shape sai; dữ liệu phải hỗ trợ np.unique. O((f+1)*n log(n+1)+C*sum(K_j)) thời
+        gian, O(n+ C*sum(K_j)+n*f) bộ nhớ tối đa gồm đầu vào chuyển đổi; C số lớp.
+        """
         X=np.asarray(X); y=np.asarray(y)
         if X.ndim!=2 or y.ndim!=1 or X.shape[0]!=y.size or not X.size: raise ValueError('invalid training shapes')
         classes, labels=np.unique(y,return_inverse=True); counts=np.bincount(labels)
@@ -597,8 +808,13 @@ class CategoricalNaiveBayes:
         self._log_prior=np.log(counts/y.size)
         return self
 
-    def predict_log_proba(self,X):
-        """Return normalized log posterior (n,classes) using log-sum-exp. ValueError if unfitted, invalid shape, unknown category or all classes impossible."""
+    def predict_log_proba(self, X: ArrayLike) -> np.ndarray:
+        """X (q,f) chứa đặc trưng đã biết, f khớp lúc fit. Tính score_c=log prior_c+sum_j
+        log likelihood_cj rồi chuẩn hóa bằng log-sum-exp. Trả mảng (q,C) theo classes_,
+        kể cả q=0. ValueError nếu chưa fit, sai shape, giá trị lạ hoặc mọi lớp bất khả
+        thi. O(sum(K_j)+q*f*C) thời gian kỳ vọng, O(q*C+q+max(K_j)+q*f) bộ nhớ phụ tối
+        đa.
+        """
         X=np.asarray(X)
         if not hasattr(self,'classes_'): raise ValueError('model is not fitted')
         if X.ndim!=2 or X.shape[1]!=len(self._categories): raise ValueError('invalid prediction shape')
@@ -612,10 +828,17 @@ class CategoricalNaiveBayes:
         shifted=scores-np.max(scores,axis=1,keepdims=True)
         return shifted-np.log(np.exp(shifted).sum(axis=1,keepdims=True))
 
-    def predict_proba(self,X):
-        """Return posterior probability matrix (n,classes); errors as predict_log_proba."""
+    def predict_proba(self, X: ArrayLike) -> np.ndarray:
+        """X (q,f) như predict_log_proba. Trả exp(log posterior) dạng mảng (q,C), kể cả
+        batch rỗng; lớp bất khả thi có xác suất 0. Ngoại lệ như predict_log_proba. Cùng
+        độ phức tạp với predict_log_proba, thêm O(q*C) phép exp.
+        """
         return np.exp(self.predict_log_proba(X))
 
-    def predict(self,X):
-        """Return original class labels of maximum posterior, shape (n,); errors as predict_log_proba."""
+    def predict(self, X: ArrayLike) -> np.ndarray:
+        """X (q,f) như predict_log_proba. Trả nhãn gốc classes_[argmax(log posterior)]
+        shape (q,), hòa chọn lớp đầu theo classes_; batch rỗng được phép. Ngoại lệ như
+        predict_log_proba. Cùng độ phức tạp với predict_log_proba, thêm O(q*C) phép so
+        sánh.
+        """
         return self.classes_[np.argmax(self.predict_log_proba(X),axis=1)]

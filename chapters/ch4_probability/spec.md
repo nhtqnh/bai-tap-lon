@@ -37,19 +37,26 @@ Các yêu cầu chính:
 ### 2.3. Thư viện được phép
 
 **Trong mã triển khai:**
-- `numpy`: xử lý mảng, ma trận và các phép toán số học.
-- `math.factorial`, `math.lgamma`, `math.erf`, `math.log`, `math.exp`, `math.sqrt`, `math.pi`, ... khi phù hợp.
-- `numpy.random.Generator.random()` làm nguồn sinh số ngẫu nhiên phân phối đều trên [0, 1).
-- `numpy.linalg` cho các phép toán ma trận, phân rã Cholesky và giải hệ tuyến tính.
+
+- `numpy`: xử lý mảng, phép toán từng phần tử, phép toán số học và nhân ma trận.
+- `math`: sử dụng các hàm toán học cơ bản như `factorial`, `lgamma`, `erf`, `erfc`, `log`, `exp`, `sqrt`, `fsum`, `pi` khi phù hợp.
+- `numpy.random.Generator.random()` làm nguồn sinh số ngẫu nhiên phân phối đều trên $[0,1)$.
 
 **Không được sử dụng trong mã triển khai:**
+
+- `np.linalg.{inv, solve, det, matrix_rank, qr, eig, eigh, eigvals, cholesky, svd, lstsq, pinv}`.
+- `np.roots`, `np.poly`, `np.polyfit`.
+- `np.var`, `np.cov` trong các hàm đang tự triển khai phương sai và hiệp phương sai.
 - `scipy.stats` để tính PMF, PDF, CDF hoặc sinh mẫu.
-- Hàm thư viện có sẵn để thay thế thuật toán mà bài tập yêu cầu tự cài đặt.
+- `scikit-learn`, `PyTorch`, `JAX`.
+- Các hàm thư viện có sẵn thay thế thuật toán mà bài tập yêu cầu tự cài đặt.
+
+Phân rã Cholesky và giải hệ tuyến tính phải được tự cài đặt hoặc tái sử dụng thuật toán đã triển khai và kiểm chứng trong `mlmath/`.
 
 **Trong kiểm thử:**
-- Được phép sử dụng `scipy.stats` làm oracle.
-- Được phép sử dụng `sklearn` để đối chiếu mô hình Categorical Naive Bayes.
-- Có thể sử dụng các hàm chuẩn của Python để kiểm tra kết quả.
+
+- Được phép sử dụng NumPy, SciPy, scikit-learn và các hàm chuẩn của Python làm oracle độc lập.
+- Thư viện tham chiếu chỉ dùng để kiểm chứng kết quả, không thay thế mã triển khai.
 
 ### 2.4. Quy ước sinh số ngẫu nhiên
 - Các hàm sampling nhận `rng: np.random.Generator`; không phải `Generator` thì `TypeError`.
@@ -58,19 +65,22 @@ Các yêu cầu chính:
 - Kiểm thử phải cố định seed để tái lập kết quả.
 - Các hàm sampling phải mô tả rõ shape đầu ra.
 
-### 2.5 Các kí hiệu thống nhất
+### 2.5. Các ký hiệu thống nhất
 
-- **CDF:** $F(x) = P(X \leq x)$.
-- **Phân vị:** Phân vị mức $\alpha$ được hiểu là phân vị theo xác suất đuôi dưới, tức $F(x_\alpha) = \alpha$. Spec chỉ sử dụng "mức $\alpha$" theo nghĩa đuôi dưới.
-- **Giá trị tới hạn:** $u(\alpha)$ là phân vị mức $1-\alpha$ của phân phối chuẩn tắc, thỏa mãn $\Phi(u(\alpha)) = 1 - \alpha$.
-- **Ma trận hiệp phương sai:** Ký hiệu thống nhất là $\Sigma$ (tên biến tương ứng trong mã là `cov`). Slide có sử dụng $\Lambda$ cho cùng đối tượng trong $N(\mu,\Lambda)$, đồng thời dùng $\Lambda$ cho vector tham số của phân phối rời rạc ở phần khác. Spec không sử dụng $\Lambda$.
+- **CDF:** $F(x)=P(X\leq x)$.
+- **Phân vị:** Phân vị mức $\alpha$ được xác định theo xác suất đuôi dưới:
+
+  $$Q(\alpha)=\inf\{x:F(x)\geq\alpha\}$$
+
+- **Giá trị tới hạn:** $u(\alpha)$ là phân vị mức $1-\alpha$ của phân phối chuẩn tắc, thỏa mãn $\Phi(u(\alpha))=1-\alpha$, với $0<\alpha<1$.
+- **Ma trận hiệp phương sai:** Sử dụng thống nhất ký hiệu $\Sigma$, tương ứng với tên biến `cov` trong mã nguồn.
 - **Phân phối siêu bội:** $H(n,M,N)$, trong đó:
-  - $N$: Kích thước quần thể (population size).
+  - $N$: Kích thước quần thể.
   - $M$: Số phần tử có tính chất A trong quần thể.
-  - $n$: Cỡ mẫu lấy không hoàn lại (sample size).
-- **Phân phối mũ:** Sử dụng tham số tốc độ (rate) $\lambda$, với: $E[X] = \frac{1}{\lambda}$
-- **Hàm Laplace:** Được định nghĩa là: $\Phi_0(x) = \int_0^x \phi(t)\,dt$
-- **Độ lệch chuẩn và phương sai:** `sigma` luôn biểu diễn độ lệch chuẩn ($\sigma$). Riêng `chebyshev_bound` nhận tham số `var` biểu diễn phương sai (variance), không phải độ lệch chuẩn.
+  - $n$: Cỡ mẫu lấy không hoàn lại.
+- **Phân phối mũ:** Sử dụng tham số tốc độ $\lambda$, với $E[X]=1/\lambda$.
+- **Độ lệch chuẩn và phương sai:** `sigma` biểu diễn độ lệch chuẩn; `var` biểu diễn phương sai.
+- **Phương sai thực nghiệm:** Sử dụng `ddof=0` khi tính phương sai chệch và `ddof=1` khi tính phương sai mẫu không chệch. Phải ghi rõ quy ước được sử dụng khi báo cáo kết quả mô phỏng.
 
 ---
 
@@ -833,7 +843,7 @@ $$\log P(Y=c|X)\propto\log P(Y=c)+\sum_j\log P(X_j|Y=c)$$
 - Hỗ trợ `alpha = 0`.
 - Không sử dụng `sklearn` trong phần triển khai.
 
-### 12.3. Giao diện đề xuất
+### 12.3. Giao diện
 - `fit(X, y)`: học tham số từ dữ liệu huấn luyện.
 - `predict(X)`: dự đoán nhãn.
 - `predict_log_proba(X)`: trả về log xác suất hậu nghiệm.
@@ -909,10 +919,3 @@ Một API chỉ được đánh dấu hoàn thành khi:
 8. Tài liệu docstring mô tả rõ tham số, kiểu trả về, công thức và ngoại lệ.
 
 ---
-
-## 14. Những điểm cần xác nhận trước khi triển khai
-
-1. **`simulate_bayes`:** thống nhất cách xử lý khi không có mẫu nào khớp evidence.
-2. **`CategoricalNaiveBayes`:** thống nhất cách khai báo danh mục hợp lệ và xử lý giá trị chưa xuất hiện.
-3. **`JointDiscrete.min_variance_share`:** thống nhất cách xử lý khi mẫu số công thức bằng 0.
-4. **Các tên `uniform_*`, `expon_*`:** bản này đề xuất cụ thể hóa thành `uniform_pdf`, `uniform_cdf`, `expon_pdf`, `expon_cdf`; cần đối chiếu tên trong spec gốc trước khi triển khai.
