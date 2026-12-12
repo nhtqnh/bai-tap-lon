@@ -70,7 +70,6 @@ Các yêu cầu chính:
   - $n$: Cỡ mẫu lấy không hoàn lại (sample size).
 - **Phân phối mũ:** Sử dụng tham số tốc độ (rate) $\lambda$, với: $E[X] = \frac{1}{\lambda}$
 - **Hàm Laplace:** Được định nghĩa là: $\Phi_0(x) = \int_0^x \phi(t)\,dt$
-  - Trong đó $\phi$ là hàm mật độ chuẩn tắc. Đây là hàm Laplace theo định nghĩa tại §6.5, không phải phân phối Laplace (Laplace distribution).
 - **Độ lệch chuẩn và phương sai:** `sigma` luôn biểu diễn độ lệch chuẩn ($\sigma$). Riêng `chebyshev_bound` nhận tham số `var` biểu diễn phương sai (variance), không phải độ lệch chuẩn.
 
 ---
@@ -212,18 +211,35 @@ $$P(A_i|B)=\frac{P(B|A_i)P(A_i)}{\sum_jP(B|A_j)P(A_j)}$$
 3. Giữ các mẫu có kết quả quan sát bằng `evidence`.
 4. Ước lượng hậu nghiệm bằng tần suất tương đối của các giả thuyết trong những mẫu được giữ lại.
 
+**Điều kiện:**
+- `priors`, `likelihoods` và `evidence` tuân thủ các điều kiện đầu vào tại mục 4.2.
+- `n_samples` là số nguyên dương, không chấp nhận `bool`.
+- `rng` là đối tượng `np.random.Generator`.
+
 **Yêu cầu:**
-- Sử dụng `rng` được truyền vào.
-- `n_samples` là số nguyên dương.
-- Trả về vector ước lượng hậu nghiệm và số mẫu phù hợp với evidence.
-- Nếu không có mẫu phù hợp, báo lỗi hoặc trả kết quả không xác định theo quy ước được thống nhất trước khi triển khai.
+- Sử dụng `rng` được truyền vào, không sử dụng bộ sinh số ngẫu nhiên toàn cục hoặc tự thiết lập seed.
+- Sinh mẫu từ các phân phối rời rạc bằng phương pháp biến đổi ngược dựa trên xác suất tích lũy.
+- Trả về tuple `(posterior, n_accepted)`, trong đó:
+  - `posterior` là vector xác suất hậu nghiệm ước lượng, có shape `(m,)` và kiểu dữ liệu `np.float64`, với `m` là số giả thuyết.
+  - `n_accepted` là số nguyên Python biểu thị số mẫu có kết quả quan sát bằng `evidence`.
+- Khi có mẫu phù hợp, các phần tử của `posterior` phải hữu hạn, không âm và có tổng bằng 1 trong giới hạn sai số số học.
+- Nếu không có mẫu phù hợp (`n_accepted == 0`), ném `ValueError` vì không thể xác định xác suất hậu nghiệm bằng tần suất tương đối.
 
 **Kiểm thử:**
-- So sánh với `bayes_posterior`.
-- Kiểm tra sai số mô phỏng có xu hướng giảm khi tăng số mẫu.
-- Sai số điển hình giảm theo tốc độ:
+
+- Đối chiếu kết quả mô phỏng với xác suất hậu nghiệm chính xác được xác định bằng công thức Bayes hoặc oracle độc lập.
+- Kiểm tra shape, kiểu dữ liệu và tính hợp lệ của kết quả trả về.
+- Kiểm tra số mẫu phù hợp thỏa mãn `0 < n_accepted <= n_samples` đối với trường hợp mô phỏng thành công.
+- Kiểm tra tính tái lập khi sử dụng các bộ sinh số ngẫu nhiên có cùng seed.
+- Kiểm tra trường hợp không có mẫu phù hợp phải ném `ValueError`.
+- Kiểm tra các đầu vào không hợp lệ.
+- Kiểm tra sai số mô phỏng có xu hướng giảm khi tăng số mẫu. Với xác suất xuất hiện evidence cố định và dương, sai số điển hình giảm theo tốc độ:
 
 $$O\left(\frac{1}{\sqrt{N}}\right)$$
+
+Trong đó `N` là tổng số mẫu được sinh. Không yêu cầu sai số phải giảm đơn điệu trong từng lần mô phỏng riêng lẻ.
+
+---
 
 ---
 
@@ -466,12 +482,6 @@ $$
 - Đối chiếu `scipy.stats.expon` với `scale = 1/lam`.
 - Kiểm tra kỳ vọng và các giá trị biên.
 
-### 6.5. `laplace_function`
-**Trạng thái: CẦN XÁC NHẬN.**
-
-- Tên hàm chưa đủ thông tin để xác định đây là hàm mật độ, hàm phân phối tích lũy hay một hàm khác của phân phối Laplace.
-- Không tự ý triển khai cho đến khi xác định rõ công thức, tham số và đầu ra mong muốn.
-
 ---
 
 ## 7. Sinh mẫu ngẫu nhiên
@@ -513,29 +523,42 @@ Sau đó: $$X=\mu+\sigma Z$$
 - Hỗ trợ `size` là số nguyên hoặc tuple shape.
 
 ### 7.4. `sample_mvn(mu, cov, size, rng)`
+
 Sinh mẫu phân phối chuẩn đa biến:
+
 $$X\sim N(\mu,\Sigma)$$
 
 Sử dụng phân rã Cholesky:
+
 $$\Sigma=LL^T$$
+
 $$X=\mu+LZ$$
 
-Trong đó $Z\sim N(0,I)$.
+Trong đó $Z\sim N(0,I)$ được sinh bằng hàm `sample_normal`.
 
 **Điều kiện:**
-- `mu` có shape `(d,)`.
-- `cov` có shape `(d, d)`.
-- `cov` đối xứng và xác định dương.
-- `size` xác định số lượng mẫu.
+
+- `mu` có shape `(d,)`, với `d > 0`.
+- `cov` có shape `(d, d)`, đối xứng và xác định dương.
+- Các phần tử của `mu` và `cov` phải hữu hạn.
+- `size` là `None` hoặc số nguyên không âm, không chấp nhận `bool`.
+- `rng` là đối tượng `np.random.Generator`.
 
 **Quy ước shape:**
-- Một mẫu: `(d,)`.
-- Nhiều mẫu: `(size, d)`.
+
+- `size=None`: trả về một mẫu có shape `(d,)`.
+- `size=0`: trả về mảng rỗng có shape `(0, d)`.
+- `size=1`: trả về mảng có shape `(1, d)`.
+- `size=n`: trả về mảng có shape `(n, d)`.
+
+Kết quả trả về có kiểu dữ liệu `np.float64`.
 
 **Kiểm thử:**
+
 - Sinh $10^5$ mẫu với seed cố định.
 - So sánh trung bình mẫu và ma trận hiệp phương sai mẫu với giá trị lý thuyết.
-- Kiểm tra shape và trường hợp ma trận không hợp lệ.
+- Kiểm tra shape theo từng trường hợp của `size`.
+- Kiểm tra tính tái lập và các đầu vào không hợp lệ.
 
 ### 7.5. Kiểm thử chất lượng sampling
 - Sử dụng kiểm định Kolmogorov–Smirnov khi phù hợp.
@@ -608,13 +631,22 @@ Trả về giá trị có xác suất lớn nhất.
 Nếu có nhiều mode, trả về tất cả các giá trị đồng xác suất lớn nhất.
 
 ### 9.5. `quantiles(alpha)`
+
 Phân vị mức $\alpha$ được xác định bởi:
+
 $$Q(\alpha)=\inf\{x:F(x)\geq\alpha\}$$
 
-Tương đương điều kiện:
-$$F(q_\alpha-0)\leq\alpha\leq F(q_\alpha)$$
-
 **Điều kiện:** $0\leq\alpha\leq1$.
+
+**Quy ước:**
+- $\alpha=0$: trả về `-np.inf`.
+- $\alpha=1$: trả về giá trị lớn nhất có xác suất dương.
+- $0<\alpha<1$: trả về giá trị nhỏ nhất thỏa mãn $F(x)\geq\alpha$.
+- Sử dụng phép cộng ổn định và kiểm soát sai số dấu phẩy động khi so sánh xác suất tích lũy.
+
+**Kiểm thử:**
+- Kiểm tra phân vị tại các mức xác suất thông thường và trường hợp biên.
+- Kiểm tra trường hợp xác suất tích lũy bằng $\alpha$ về mặt toán học nhưng có sai lệch do biểu diễn số thực.
 
 ### 9.6. `median()`
 Trung vị là phân vị mức 0.5:
@@ -624,15 +656,22 @@ $$Med(X)=Q(0.5)$$
 $$F(x)=P(X\leq x)$$
 
 ### 9.8. `cv()`
-Hệ số biến thiên: $$CV(X)=\frac{\sigma_X}{|E[X]|}$$
 
-**Trường hợp $E[X]=0$:** cần quy ước rõ giá trị trả về; đề xuất trả về `np.inf` nếu độ lệch chuẩn khác 0 và `np.nan` nếu cả hai cùng bằng 0.
+Hệ số biến thiên:
+
+$$CV(X)=\frac{\sigma_X}{|E[X]|}$$
+
+**Trường hợp biên:**
+
+- Nếu $E[X]=0$ và $\sigma_X>0$: trả về `np.inf`.
+- Nếu $E[X]=0$ và $\sigma_X=0$: trả về `np.nan`.
 
 **Kiểm thử:**
-- Đối chiếu với `scipy.stats.rv_discrete`.
+
+- Đối chiếu với kết quả tính từ `scipy.stats.rv_discrete`.
 - Kiểm tra VD5.
 - Kiểm tra bảng xác suất không hợp lệ.
-- Kiểm tra nhiều mode và các trường hợp biên.
+- Kiểm tra nhiều mode và các trường hợp biên, bao gồm trường hợp kỳ vọng bằng 0.
 ---
 
 ## 10. Phân phối đồng thời — `JointDiscrete`
@@ -665,9 +704,19 @@ $$E[XY]=\sum_i\sum_jx_iy_jP(X=x_i,Y=y_j)$$
 $$Cov(X,Y)=E[XY]-E[X]E[Y]$$
 
 ### 10.4. `corr()`
+Hệ số tương quan:
 $$Corr(X,Y)=\frac{Cov(X,Y)}{\sigma_X\sigma_Y}$$
 
-Nếu một biến có phương sai bằng 0, hệ số tương quan không xác định và phải được xử lý theo quy ước lỗi/giá trị không xác định của dự án.
+**Quy ước:**
+- Nếu một trong hai biến có phương sai bằng 0, trả về `np.nan`.
+- Trong các trường hợp xác định, kết quả thuộc đoạn $[-1,1]$ trong giới hạn sai số số học.
+
+**Kiểm thử:**
+
+- Đối chiếu với kết quả tính theo công thức lý thuyết.
+- Kiểm tra tương quan dương, âm và bằng 0.
+- Kiểm tra trường hợp tương quan hoàn toàn ($-1$ và $1$).
+- Kiểm tra trường hợp một hoặc cả hai biến có phương sai bằng 0.
 
 ### 10.5. `cond_expectation(x)`
 Tính kỳ vọng có điều kiện:
@@ -687,29 +736,38 @@ $$Var(R)=s^2Var(X)+(1-s)^2Var(Y)+2s(1-s)Cov(X,Y)$$
 Tỷ trọng tối ưu của X:
 $$s^*=\frac{Var(Y)-Cov(X,Y)}{Var(X)+Var(Y)-2Cov(X,Y)}$$
 
-Giới hạn tỷ trọng: $$s^*_{\text{clipped}}=\min(1,\max(0,s^*))$$
+Giới hạn tỷ trọng:
+$$s^*_{\text{clipped}}=\min(1,\max(0,s^*))$$
 
-**Trường hợp mẫu số bằng 0:** phải xử lý riêng vì công thức không xác định duy nhất nghiệm.
+**Quy ước:**
+- Kết quả trả về là số thực thuộc đoạn $[0,1]$.
+- Nếu mẫu số bằng 0, ném `ValueError` vì nghiệm tối ưu không duy nhất.
+- Hạn chế sai số triệt tiêu khi tính mẫu số.
 
 **Kiểm thử:**
-- Đối chiếu VD16.
-- Kiểm tra kết quả $s^*=48/533$.
+- Đối chiếu VD16 và kiểm tra kết quả $s^*=48/533$.
 - Mô phỏng $4\times10^5$ mẫu để đối chiếu phương sai danh mục.
+- Kiểm tra trường hợp tỷ trọng tối ưu nằm ngoài đoạn $[0,1]$.
+- Kiểm tra trường hợp mẫu số bằng 0.
 - Kiểm tra trường hợp xác suất biên bằng 0 và ma trận xác suất không hợp lệ.
 
 ---
-## 11. Các bất đẳng thức xác suất
 
 ### 11.1. `markov_bound(mu, u)`
 Bất đẳng thức Markov: Với $X\geq0$ và $u>0$:
-
 $$P(X\geq u)\leq\frac{E[X]}{u}$$
 
 **Điều kiện:**
-- `mu` là kỳ vọng không âm.
-- `u > 0`.
+- `mu` là số thực hữu hạn, không âm.
+- `u` là số thực hữu hạn và lớn hơn 0.
 
-Kết quả là cận trên xác suất, không vượt quá 1.
+**Kết quả:**
+$$\min\left(1,\frac{\mu}{u}\right)$$
+
+**Kiểm thử:**
+- Đối chiếu với công thức lý thuyết.
+- Kiểm tra trường hợp `mu = 0` và `mu >= u`.
+- Kiểm tra các đầu vào không hợp lệ, bao gồm `NaN` và giá trị vô cực.
 
 ### 11.2. `chebyshev_bound(mu, var, u)`
 Bất đẳng thức Chebyshev:
@@ -784,19 +842,18 @@ $$\log P(Y=c|X)\propto\log P(Y=c)+\sum_j\log P(X_j|Y=c)$$
 **Quy ước dữ liệu:**
 - `X` có shape `(n_samples, n_features)`.
 - `y` có shape `(n_samples,)`.
-- Mỗi đặc trưng có tập giá trị phân loại xác định từ dữ liệu huấn luyện hoặc cấu hình danh mục đầu vào.
-
-**Trường hợp giá trị chưa xuất hiện:**
-- Phải xác định rõ tập giá trị hợp lệ của từng đặc trưng.
-- Với giá trị nằm ngoài tập danh mục đã biết, không được âm thầm gán xác suất tùy tiện.
-- Hành vi cụ thể phải được thống nhất trong giao diện dữ liệu trước khi triển khai.
+- Tập danh mục hợp lệ của từng đặc trưng được xác định từ dữ liệu huấn luyện.
+- Dữ liệu dự đoán phải có cùng số lượng đặc trưng với dữ liệu huấn luyện.
+- Nếu dữ liệu dự đoán chứa giá trị nằm ngoài tập danh mục đã học, ném `ValueError`.
 
 **Kiểm thử:**
 - Đối chiếu với `sklearn.naive_bayes.CategoricalNB`.
-- Đồng bộ `alpha`, `fit_prior` và danh mục giá trị.
-- Kiểm tra alpha bằng 0.
-- Kiểm tra giá trị chưa xuất hiện.
+- Đồng bộ `alpha`, `fit_prior` và tập danh mục khi đối chiếu.
+- Kiểm tra trường hợp `alpha = 0`.
+- Kiểm tra trường hợp danh mục chưa biết phải ném `ValueError`.
 - Kiểm tra ví dụ tính tay PlayTennis.
+- Kiểm tra tính ổn định số học khi số lượng đặc trưng lớn.
+
 ---
 
 ## 13. Quy định kiểm thử tổng thể
@@ -855,10 +912,7 @@ Một API chỉ được đánh dấu hoàn thành khi:
 
 ## 14. Những điểm cần xác nhận trước khi triển khai
 
-1. **`laplace_function`:** cần xác định công thức và ý nghĩa chính xác.
-2. **`simulate_bayes`:** thống nhất cách xử lý khi không có mẫu nào khớp evidence.
-3. **`CategoricalNaiveBayes`:** thống nhất cách khai báo danh mục hợp lệ và xử lý giá trị chưa xuất hiện.
-4. **`JointDiscrete.min_variance_share`:** thống nhất cách xử lý khi mẫu số công thức bằng 0.
-5. **Các tên `uniform_*`, `expon_*`:** bản này đề xuất cụ thể hóa thành `uniform_pdf`, `uniform_cdf`, `expon_pdf`, `expon_cdf`; cần đối chiếu tên trong spec gốc trước khi triển khai.
-
-Các điểm trên phải được chốt trước khi viết mã tương ứng. Không tự ý thay đổi tên API hoặc hành vi đã thống nhất.
+1. **`simulate_bayes`:** thống nhất cách xử lý khi không có mẫu nào khớp evidence.
+2. **`CategoricalNaiveBayes`:** thống nhất cách khai báo danh mục hợp lệ và xử lý giá trị chưa xuất hiện.
+3. **`JointDiscrete.min_variance_share`:** thống nhất cách xử lý khi mẫu số công thức bằng 0.
+4. **Các tên `uniform_*`, `expon_*`:** bản này đề xuất cụ thể hóa thành `uniform_pdf`, `uniform_cdf`, `expon_pdf`, `expon_cdf`; cần đối chiếu tên trong spec gốc trước khi triển khai.
