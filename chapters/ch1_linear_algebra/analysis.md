@@ -1,4 +1,4 @@
-# Phân tích & Đánh giá Chương 1 (`analysis.md`)
+[Uploading analysis.md…]()# Phân tích & Đánh giá Chương 1 (`analysis.md`)
 
 Tài liệu này tổng hợp kết quả thực nghiệm, so sánh hiệu năng, phân tích thuật toán và giải thích mã nguồn cho các hàm cốt lõi Chương 1 trong [ch1.py](../../mlmath/ch1.py) theo đúng [spec.md](spec.md) và [RULES.md](../../flow/RULES.md).
 
@@ -70,7 +70,44 @@ Tài liệu này tổng hợp kết quả thực nghiệm, so sánh hiệu năng
 
 ---
 
-## 3. Kiểm chứng tự động (`pytest`) & Trạng thái hoàn thành
+## 3. Đối chiếu Oracle, Ma trận suy biến/gần suy biến & Vai trò của Pivot
+
+### 3.1. Đối chiếu trực tiếp với Oracle (`np.linalg.*`) và tính chất đại số ($n = 5$)
+
+| Hạng mục kiểm chứng | Kết quả đo được |
+| :--- | :--- |
+| `\|det_laplace(A) - np.linalg.det(A)\|` | `1.137e-13` |
+| `\|det_gauss(A) - np.linalg.det(A)\|` | `1.137e-13` |
+| `matrix_rank(A)` vs `np.linalg.matrix_rank(A)` | `5 == 5` |
+| `max \|inverse_gj(A) - np.linalg.inv(A)\|` | `2.776e-16` |
+| `max \|inverse_adjugate(A) - np.linalg.inv(A)\|` | `1.665e-16` |
+| Tính chất $A \cdot A^{-1} = I_5$ (`max \|A * A^-1 - I\|`) | `2.984e-16` |
+| Tính chất $\det(AB) = \det(A)\det(B)$ (`\|det(AB) - det(A)det(B)\|`) | `9.095e-13` |
+
+### 3.2. Thử nghiệm ma trận suy biến, gần suy biến & `pivot = 0`
+
+| Trường hợp thử nghiệm | Kết quả quan sát | Giải thích ngắn gọn |
+| :--- | :--- | :--- |
+| **Ma trận suy biến** (`[[1,2,3],[2,4,6],[0,1,-1]]`) | `det_gauss = 0.0`, `rank = 2`; `inverse_gj` & `inverse_adjugate` ném `ValueError` | Hàng 2 = $2\times$ hàng 1 nên cột trụ thứ 3 $\le \mathrm{tol}$. |
+| **Gần suy biến** $A_\varepsilon = \begin{pmatrix} 1 & 2 \\ 1 & 2 + \varepsilon \end{pmatrix}$, $\varepsilon = 10^{-8}$ | `det_gauss = 1e-08`, `rank = 2`, `inv_gj` khớp `np.linalg.inv` (`diff = 0.0`) | Số điều kiện $\mathrm{cond} \approx 10^9$, vẫn lớn hơn ngưỡng `tol`. |
+| **Gần suy biến** ($\varepsilon = 10^{-11}$, $\mathrm{cond} \approx 10^{12}$) | `det_gauss = 1e-11`, `inv_gj` (`tol=1e-12`) chạy đúng; `rank = 1` | Vì `matrix_rank` mặc định `tol=1e-10` coi pivot $10^{-11} \le 10^{-10}$ là $0$. |
+| **Gần suy biến** ($\varepsilon = 10^{-13}$, $\mathrm{cond} \approx 10^{14}$) | `det_gauss = 0.0`, `rank = 1`, `inverse_gj` ném `ValueError` | Pivot $\le \mathrm{tol} = 10^{-12}$, ma trận bị xem là suy biến số học. |
+| **Pivot bằng 0** (`[[0,1,2],[1,0,3],[4,-3,8]]`) | `det_gauss = -2.0` và `inv_gj` khớp `np.linalg` (`diff = 0.0`) | Tự động đổi hàng có phần tử trụ khác $0$ lên trên (đổi dấu `sign`). |
+| **Pivot rất nhỏ** (`[[1e-14, 1], [1, 1]]`) | `inv_gj` khớp `np.linalg.inv` (`diff = 0.0`) | Đưa hàng có pivot `1.0` lên trên thay vì chia cho `1e-14`. |
+
+### 3.3. Tóm tắt 3 điểm cốt lõi cần nhớ
+1. **Vì sao Laplace không dùng được khi $n$ lớn:**
+   - Do độ phức tạp **$O(n!)$**, mỗi lần tăng $n$ lên $1$ thì thời gian chạy tăng gần gấp $n$ lần. Từ mốc thực đo $n = 9$ mất `1.564s`, ước tính $n = 15$ sẽ mất $1.56\text{s} \times \frac{15!}{9!} \approx 5.6 \times 10^6$ giây (~65 ngày), không thể dùng trong thực tế (trong khi `det_gauss` $O(n^3)$ chỉ mất `0.000102s` ở $n = 9$).
+2. **Vai trò chọn pivot lớn nhất (Partial Pivoting):**
+   - **Tránh chia cho $0$** khi phần tử đường chéo bằng $0$ nhưng bên dưới vẫn còn phần tử khác $0$.
+   - **Giữ ổn định số học (`float64`):** Chọn phần tử trụ có trị tuyệt đối lớn nhất giúp hệ số khử $|\alpha| \le 1$, tránh chia cho số quá nhỏ (như $10^{-14}$) gây khuếch đại sai số làm tròn.
+3. **Cách xử lý khi `pivot = 0` trong `ch1.py`:**
+   - Ở mỗi bước $i$, thuật toán tìm `pivot_row = i + argmax(|U[i:, i]|)` từ hàng hiện tại trở xuống.
+   - Chỉ khi **toàn bộ** cột dưới đều $\le \mathrm{tol}$ mới kết luận suy biến (`det_gauss` trả `0.0`, `matrix_rank` bỏ qua cột, `inverse_gj` ném `ValueError`). Nếu có phần tử khác $0$ ở dưới, thuật toán hoán vị hàng (và `det_gauss` cập nhật `sign *= -1.0`) rồi tiếp tục bình thường.
+
+---
+
+## 4. Kiểm chứng tự động (`pytest`) & Trạng thái hoàn thành
 - Lệnh kiểm thử: `.\.venv\Scripts\python.exe -m pytest -v`
 - Kết quả: **33/33 test PASS** (gồm 25 test Chương 1 trong [test_ch1.py](tests/test_ch1.py) và 8 test trong [test_pilot.py](../../pilot/test_pilot.py)).
 - Đã kiểm tra đầy đủ: ví dụ tính tay, đối chiếu `np.linalg.det` / `np.linalg.matrix_rank` / `np.linalg.inv` / `np.linalg.matrix_power`, bất biến đầu vào (`copy=True`), trường hợp `pivot = 0` và báo lỗi `ValueError` khi $\det(A) = 0$.
