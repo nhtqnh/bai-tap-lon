@@ -1,0 +1,4 @@
+test_id,n,file_txt,file_csv,expected_det,run_laplace,run_gauss,description
+test_small_4x4,4,data/matrix_4x4.txt,data/matrix_4x4.csv,-150,true,true,Kiem tra tinh dung dan tren ma tran nho
+test_medium_10x10,10,data/matrix_10x10.txt,data/matrix_10x10.csv,16,true,true,Benchmark so sanh O(n!) vs O(n^3)
+test_large_100x100,100,data/matrix_100x100.txt,data/matrix_100x100.csv,-1024,false,true,Kiem thu hieu nang O(n^3) voi du lieu lon
