@@ -1,0 +1,58 @@
+================================================================================
+BÀI 2 (ỨNG DỤNG ML): BỘ PHÂN LOẠI SINH GAUSSIAN (MLE + QUY TẮC BAYES CHƯƠNG 4)
+Tuân thủ RULES.md & spec.md Chương 6 (tái sử dụng mlmath.ch1, mlmath.ch6)
+================================================================================
+
+1. ĐỀ BÀI & YÊU CẦU
+--------------------
+Xây dựng Bộ phân loại sinh Gaussian (Gaussian Generative Classifier / QDA) cho
+bài toán phân loại 3 lớp (C = 3) với dữ liệu 2 chiều (k = 2).
+
+[Ràng buộc thuật toán theo RULES.md]
+- Tuyệt đối KHÔNG dùng `@`, `np.dot`, `np.matmul`, `np.linalg.inv`, `np.linalg.det`
+  trong phần cài đặt chính.
+- Tái sử dụng các hàm tự cài từ Chương 1 (`mlmath.ch1`: `transpose`, `matrix_mul`,
+  `inverse_gj`, `determinant`) và Chương 6 (`mlmath.ch6`: `mle_categorical`,
+  `mle_normal_multivariate`).
+
+[Quy trình 2 giai đoạn]
+1. Huấn luyện (Fit - Chương 6 MLE):
+   - Đọc tập huấn luyện từ `data/bai2_train.txt` (90 mẫu, mỗi lớp 30 mẫu).
+   - Tính xác suất tiên nghiệm các lớp P(Y = c) = lambda_c bằng `mle_categorical`.
+   - Với từng lớp c in {0, 1, 2}, ước lượng (mu_c, Lambda_c) bằng
+     `mle_normal_multivariate(X_c)`. (Nếu det(Lambda_c) gần 0, cộng reg * I).
+
+2. Suy luận (Predict - Quy tắc Bayes Chương 4):
+   - Đọc tập kiểm thử từ `data/bai2_test.txt` (15 mẫu, mỗi lớp 5 mẫu).
+   - Với mỗi điểm x, tính log-posterior cho từng lớp c:
+       log P(Y=c | x) ~ ln(lambda_c) - 0.5 * [k*ln(2*pi) + ln(det(Lambda_c))
+                        + (x - mu_c)^T * Lambda_c^{-1} * (x - mu_c)]
+     trong đó `det(Lambda_c)`, `Lambda_c^{-1}` và tích ma trận tính bằng `mlmath.ch1`.
+   - Chuẩn hóa thành xác suất hậu nghiệm P(Y=c | x) bằng log-sum-exp và chọn nhãn
+     y_hat = argmax_c log P(Y=c | x).
+   - Tính độ chính xác (accuracy) trên tập test và đối chiếu với oracle `sklearn`
+     hoặc `scipy.stats.multivariate_normal` trong `tests/`.
+
+2. FILE DỮ LIỆU ĐẦU VÀO
+-----------------------
+- Tập huấn luyện : data/bai2_train.txt
+    Dòng 1: `N_train k C` (90 2 3)
+    90 dòng tiếp theo: `x1 x2 label`
+- Tập kiểm thử   : data/bai2_test.txt
+    Dòng 1: `N_test k` (15 2)
+    15 dòng tiếp theo: `x1 x2 true_label`
+
+3. KẾT QUẢ ĐẦU RA KỲ VỌNG (EXPECTED_OUTPUT)
+-------------------------------------------
+[Tham số MLE ước lượng trên data/bai2_train.txt]
+- Lớp 0: prior = 0.3333, mu_0 = [-0.0639, -0.1095],
+         Lambda_0 = [[0.5312, 0.0772], [0.0772, 0.4904]]
+- Lớp 1: prior = 0.3333, mu_1 = [4.1238, 2.7018],
+         Lambda_1 = [[0.7099, -0.4154], [-0.4154, 1.5027]]
+- Lớp 2: prior = 0.3333, mu_2 = [0.4941, 5.0780],
+         Lambda_2 = [[0.7015, 0.2669], [0.2669, 0.7676]]
+
+[Dự đoán trên data/bai2_test.txt]
+- Nhãn thật : [0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2]
+- Dự đoán   : [0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2]
+- Accuracy  : 93.33% (14/15)

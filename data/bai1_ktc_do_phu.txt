@@ -1,0 +1,59 @@
+================================================================================
+BÀI 1 (CƠ BẢN): KHOẢNG TIN CẬY & MÔ PHỎNG ĐỘ PHỦ MONTE CARLO
+Tuân thủ RULES.md & spec.md Chương 6 (mlmath/ch6.py)
+================================================================================
+
+1. ĐỀ BÀI & YÊU CẦU
+--------------------
+Cho mẫu dữ liệu đo độ trễ phản hồi (ms) của một hệ thống suy luận Machine Learning
+trên n = 25 lượt chạy độc lập (giả sử phân phối gần chuẩn).
+
+Hãy sử dụng các hàm trong `mlmath.ch6` (kiểu `np.float64`, không sửa mảng đầu vào,
+kiểm tra lỗi `ValueError` hợp lệ) để thực hiện:
+  (a) Tính trung bình mẫu X_bar, phương sai mẫu có chệch S^2 và không chệch S'^2
+      bằng `sample_mean`, `sample_variance`.
+  (b) Lập khoảng tin cậy (KTC) 95% (side='two') cho trung bình tổng thể mu trong
+      2 trường hợp:
+      - Đã biết độ lệch chuẩn tổng thể sigma = 5.0 -> `ci_mean_known_var`
+      - Chưa biết sigma -> `ci_mean_unknown_var`
+  (c) Lập KTC 95% (side='two') cho phương sai tổng thể sigma^2 -> `ci_variance`.
+  (d) Trên tập kiểm thử gồm n_prop = 200 mẫu có k = 168 mẫu dự đoán đúng,
+      lập KTC 95% (side='two') cho tỷ lệ chính xác tổng thể p -> `ci_proportion`.
+  (e) Chạy mô phỏng Monte Carlo với true_mu = 50.0, true_sigma = 5.0, n = 25,
+      confidence = 0.95, n_sim = 10000 bằng `simulate_ci_coverage` để kiểm chứng
+      độ phủ thực nghiệm hội tụ về 0.95 (sai số <= 0.015).
+
+2. DỮ LIỆU ĐẦU VÀO (DATA_INPUT)
+-------------------------------
+[LATENCIES_N25]
+25
+51.52 44.80 53.75 54.70 40.24 43.49 50.64 48.42 49.92 45.73 54.40 53.89 50.33 55.64 52.34 45.70 51.84 45.21 54.39 49.75 49.08 46.60 56.11 49.23 47.86
+
+[PARAMS]
+sigma_known = 5.0
+confidence = 0.95
+side = two
+prop_k = 168
+prop_n = 200
+sim_true_mu = 50.0
+sim_true_sigma = 5.0
+sim_n = 25
+sim_n_sim = 10000
+
+3. KẾT QUẢ ĐẦU RA KỲ VỌNG (EXPECTED_OUTPUT)
+-------------------------------------------
+mean_x       = 49.823200
+var_biased   = 16.578238   (S^2)
+var_unbiased = 17.268998   (S'^2)
+ci_known_95  = (47.863236, 51.783164)
+ci_unk_95    = (48.107853, 51.538547)
+ci_var_95    = (10.528786, 33.420766)
+ci_prop_95   = (0.789192, 0.890808)
+sim_coverage in [0.935, 0.965]
+
+4. GỢI Ý TRƯỜNG HỢP BIÊN CẦN TEST (ValueError)
+----------------------------------------------
+- Truyền mảng chứa NaN/inf hoặc mảng rỗng vào `sample_mean` / `ci_mean_unknown_var`.
+- Truyền `confidence = 1.0` hoặc `side = 'invalid'`.
+- Truyền `n_sim = 500` (< 10000) vào `simulate_ci_coverage`.
+- Truyền mảng hằng (phương sai = 0) vào `ci_variance`.
