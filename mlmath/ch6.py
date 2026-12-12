@@ -452,13 +452,59 @@ def mle_normal_1d(x: np.ndarray) -> tuple[float, float]:
 
 
 def mle_normal_multivariate(X: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """Ước lượng MLE cho phân phối chuẩn nhiều chiều: (mu_hat, Lambda_hat)."""
-    raise NotImplementedError
+    """Ước lượng MLE cho phân phối chuẩn nhiều chiều: (mu_hat, Lambda_hat).
+
+    Công thức:
+        mu_hat = (1 / n) * sum_{i=0}^{n-1} X[i, :],
+        Lambda_hat = (1 / n) * (X - 1 * mu_hat^T)^T (X - 1 * mu_hat^T),
+        tái sử dụng `transpose` và `matrix_mul` từ `mlmath.ch1`.
+
+    Tham số:
+        X: Ma trận dữ liệu 2D kích thước (n, k) với n >= 1, k >= 1.
+
+    Giá trị trả về:
+        Tuple (mu_hat, Lambda_hat) kích thước (k,) và (k, k) kiểu float64.
+
+    Trường hợp biên:
+        Ném ValueError nếu X không phải mảng 2D, rỗng, hoặc chứa NaN/inf.
+
+    Độ phức tạp:
+        Thời gian O(n * k^2), không gian O(n * k + k^2).
+    """
+    X_arr = _as_2d_float(X, min_rows=1, min_cols=1, name="X")
+    n, _ = X_arr.shape
+    mu_hat = np.sum(X_arr, axis=0) / float(n)
+    X_centered = X_arr - mu_hat
+    lambda_hat = matrix_mul(transpose(X_centered), X_centered) / float(n)
+    return mu_hat, lambda_hat
 
 
 def mle_categorical(counts: np.ndarray) -> np.ndarray:
-    """Ước lượng MLE cho phân phối categorical: lambda_i = X_i / n."""
-    raise NotImplementedError
+    """Ước lượng MLE cho phân phối categorical: lambda_i = X_i / n.
+
+    Công thức:
+        n = sum_{i=0}^{K-1} counts[i],
+        lambda_hat[i] = counts[i] / n.
+
+    Tham số:
+        counts: Mảng 1D kích thước (K,) chứa số lần xuất hiện không âm (tổng > 0).
+
+    Giá trị trả về:
+        Mảng 1D float64 kích thước (K,) thỏa lambda_hat >= 0 và sum(lambda_hat) = 1.
+
+    Trường hợp biên:
+        Ném ValueError nếu counts không phải mảng 1D, rỗng, có phần tử âm hoặc tổng <= 0.
+
+    Độ phức tạp:
+        Thời gian O(K), không gian O(K).
+    """
+    arr = _as_1d_float(counts, min_len=1, name="counts")
+    if np.any(arr < 0.0):
+        raise ValueError("Các phần tử trong `counts` không được âm.")
+    total = float(np.sum(arr))
+    if total <= 0.0:
+        raise ValueError("Tổng số quan sát trong `counts` phải > 0.")
+    return arr / total
 
 
 def mle_poisson(x: np.ndarray) -> float:
