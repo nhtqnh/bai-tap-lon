@@ -1,0 +1,136 @@
+================================================================================
+BỘ BÀI MẪU ÔN LUYỆN CHƯƠNG 6 & ỨNG DỤNG MÁY HỌC (mlmath)
+Gồm: Bài 1 (KTC & Độ phủ) + Bài 2 (Gaussian Generative Classifier) + Lý thuyết
+================================================================================
+
+--------------------------------------------------------------------------------
+PHẦN I. BÀI 1 (CƠ BẢN): KHOẢNG TIN CẬY & ĐỘ PHỦ MONTE CARLO
+--------------------------------------------------------------------------------
+1. Đề bài:
+Cho mẫu dữ liệu đo độ trễ suy luận (ms) trên n = 25 lần chạy độc lập (giả sử
+tuân theo phân phối chuẩn). Sử dụng các hàm trong `mlmath.ch6` (kiểu np.float64,
+không làm thay đổi mảng đầu vào):
+  (a) Tính trung bình mẫu (sample_mean), phương sai có chệch S^2 và không chệch
+      S'^2 (sample_variance).
+  (b) Lập khoảng tin cậy (KTC) 95% hai phía cho trung bình tổng thể mu khi:
+      - Biết sigma = 5.0 (ci_mean_known_var)
+      - Chưa biết sigma (ci_mean_unknown_var)
+  (c) Lập KTC 95% hai phía cho phương sai tổng thể sigma^2 (ci_variance).
+  (d) Trên tập test có n_prop = 200 mẫu với k = 168 mẫu dự đoán đúng, lập KTC 95%
+      hai phía cho tỷ lệ chính xác p (ci_proportion).
+  (e) Chạy mô phỏng Monte Carlo `simulate_ci_coverage` với true_mu = 50.0,
+      true_sigma = 5.0, n = 25, confidence = 0.95, n_sim = 10000 để kiểm chứng
+      độ phủ thực nghiệm hội tụ về 0.95 (sai số <= 0.015).
+
+2. Dữ liệu đầu vào cụ thể:
+  - n = 25
+  - x = [51.52, 44.80, 53.75, 54.70, 40.24, 43.49, 50.64, 48.42, 49.92, 45.73,
+         54.40, 53.89, 50.33, 55.64, 52.34, 45.70, 51.84, 45.21, 54.39, 49.75,
+         49.08, 46.60, 56.11, 49.23, 47.86]
+  - sigma_known = 5.0, confidence = 0.95, side = "two"
+  - prop_k = 168, prop_n = 200
+  - sim_true_mu = 50.0, sim_true_sigma = 5.0, sim_n = 25, sim_n_sim = 10000
+
+3. Kết quả đầu ra kỳ vọng:
+  - mean_x       = 49.823200
+  - var_biased   = 16.578238  (S^2, chia n = 25)
+  - var_unbiased = 17.268998  (S'^2, chia n - 1 = 24)
+  - ci_known_95  = (47.863236, 51.783164)
+  - ci_unk_95    = (48.107853, 51.538547)
+  - ci_var_95    = (10.528786, 33.420766)
+  - ci_prop_95   = (0.789192, 0.890808)
+  - sim_coverage trong đoạn [0.935, 0.965]
+
+
+--------------------------------------------------------------------------------
+PHẦN II. BÀI 2 (ỨNG DỤNG ML): BỘ PHÂN LOẠI SINH GAUSSIAN (MLE + BAYES CHƯƠNG 4)
+--------------------------------------------------------------------------------
+1. Đề bài:
+Xây dựng Bộ phân loại sinh Gaussian (Gaussian Generative Classifier / QDA) cho
+bài toán 3 lớp (C = 3) với dữ liệu 2 chiều (k = 2).
+Quy định cài đặt (theo RULES.md): không dùng `@`, `np.dot`, `np.matmul`,
+`np.linalg.inv`, `np.linalg.det`. Phải tái sử dụng:
+  - Chương 6 (`mlmath.ch6`): `mle_categorical` (ước lượng tiên nghiệm lớp P(Y=c))
+    và `mle_normal_multivariate` (ước lượng mu_c, Lambda_c cho từng lớp c).
+  - Chương 1 (`mlmath.ch1`): `determinant`, `inverse_gj`, `matrix_mul`, `transpose`
+    để tính det(Lambda_c), Lambda_c^{-1} và (x - mu_c)^T Lambda_c^{-1} (x - mu_c).
+  - Chương 4 (Quy tắc Bayes):
+    log P(Y=c | x) ~ ln(lambda_c) - 0.5 * [k*ln(2*pi) + ln(det(Lambda_c))
+                     + (x - mu_c)^T * Lambda_c^{-1} * (x - mu_c)]
+    Chọn y_hat = argmax_c log P(Y=c | x) và chuẩn hóa xác suất bằng log-sum-exp.
+
+2. Dữ liệu đầu vào cụ thể (lưu dạng file để dễ nạp):
+  - Tập huấn luyện (90 mẫu, 3 lớp, mỗi lớp 30 mẫu): `data/bai2_train.txt`
+    (Định dạng: dòng đầu `90 2 3`, các dòng sau `x1 x2 label`)
+  - Tập kiểm thử (15 mẫu, mỗi lớp 5 mẫu): `data/bai2_test.txt`
+    (Định dạng: dòng đầu `15 2`, các dòng sau `x1 x2 true_label`)
+
+  [Trích 6 mẫu đầu của bai2_train.txt để tham khảo cấu trúc]
+    -0.0680  0.4660 0
+     0.6728  0.5430 0
+     1.2244 -0.3549 0
+     3.4419  2.7347 1
+     4.4328  1.7879 1
+     0.2191  5.1972 2
+
+3. Kết quả đầu ra kỳ vọng:
+  [Tham số MLE theo từng lớp trên bai2_train.txt]
+  - Lớp 0: prior = 0.3333, mu_0 = [-0.0639, -0.1095],
+           Lambda_0 = [[0.5312, 0.0772], [0.0772, 0.4904]]
+  - Lớp 1: prior = 0.3333, mu_1 = [4.1238, 2.7018],
+           Lambda_1 = [[0.7099, -0.4154], [-0.4154, 1.5027]]
+  - Lớp 2: prior = 0.3333, mu_2 = [0.4941, 5.0780],
+           Lambda_2 = [[0.7015, 0.2669], [0.2669, 0.7676]]
+
+  [Đánh giá trên bai2_test.txt]
+  - Nhãn thật : [0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2]
+  - Dự đoán   : [0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2]
+  - Accuracy  : 93.33% (14/15)
+
+
+--------------------------------------------------------------------------------
+PHẦN III. GIẢI THÍCH LÝ THUYẾT CỐT LÕI
+--------------------------------------------------------------------------------
+1. Nguyên nhân ước lượng MLE cho phương sai bị chệch (Biased Variance MLE):
+   - Công thức MLE cho phương sai chuẩn 1D là:
+       sigma^2_MLE = S^2 = (1 / n) * sum_{i=1}^n (x_i - X_bar)^2
+   - Khi lấy kỳ vọng toán học trên các mẫu i.i.d. có trung bình mu và phương sai
+     sigma^2:
+       E[sum_{i=1}^n (x_i - X_bar)^2]
+       = E[sum_{i=1}^n ((x_i - mu) - (X_bar - mu))^2]
+       = sum_{i=1}^n E[(x_i - mu)^2] - n * E[(X_bar - mu)^2]
+       = n * sigma^2 - n * (sigma^2 / n)
+       = (n - 1) * sigma^2
+     Suy ra: E[S^2] = ((n - 1) / n) * sigma^2 < sigma^2.
+   - Nguyên nhân trực giác:
+     (1) Chúng ta không biết trung bình thực `mu` mà phải thay bằng trung bình
+         mẫu `X_bar` ước lượng từ chính dữ liệu đó.
+     (2) Giá trị `c = X_bar` là điểm làm cực tiểu hóa tổng bình phương
+         sum (x_i - c)^2, nên sum (x_i - X_bar)^2 luôn nhỏ hơn hoặc bằng
+         sum (x_i - mu)^2 (trừ khi X_bar = mu).
+     (3) Việc ước lượng `X_bar` đã tiêu tốn 1 bậc tự do (chỉ còn n - 1 sai lệch
+         độc lập), nên chia cho `n` sẽ đánh giá thấp phương sai thực (chệch âm).
+         Chia cho `n - 1` (hiệu chỉnh Bessel, S'^2) khôi phục tính không chệch.
+         Khi n lớn, (n - 1)/n -> 1 nên độ chệch dần triệt tiêu.
+
+2. Ý nghĩa của tiên nghiệm liên hợp (Conjugate Prior) trong ước lượng MAP/Bayes:
+   - Định nghĩa: Một phân phối tiên nghiệm P(theta) được gọi là *liên hợp* với hàm
+     hợp lý P(D | theta) nếu phân phối hậu nghiệm P(theta | D) thuộc CÙNG một
+     họ phân phối với tiên nghiệm P(theta).
+     (Ví dụ: Beta(alpha, beta) liên hợp với Bernoulli/Binomial -> hậu nghiệm là
+     Beta(alpha + m, beta + n - m); Normal liên hợp với Normal -> Ridge/MAP).
+   - 3 ý nghĩa quan trọng trong Máy học:
+     (1) Giải tích đóng (Closed-form) & Cập nhật tuần tự (Online learning):
+         Không cần tính tích phân chuẩn hóa phức tạp hay MCMC; chỉ cần cộng dồn
+         siêu tham số (vd: alpha <- alpha + m, beta <- beta + n - m) khi có dữ
+         liệu mới.
+     (2) Diễn giải như "quan sát ảo" (Pseudo-counts):
+         Trong Beta(alpha, beta), (alpha - 1) và (beta - 1) đóng vai trò như số
+         lần thành công/thất bại giả định từ kinh nghiệm trước.
+     (3) Điều chuẩn tự nhiên khi dữ liệu ít (n nhỏ vs n lớn):
+         - Khi n nhỏ: tiên nghiệm kéo ước lượng MAP về vùng hợp lý, tránh cực
+           đoan / quá khớp (vd: tung đồng xu 3 lần đều ngửa thì MLE = 1.0 nhưng
+           MAP với Beta(3, 3) cho 5/7 ~ 0.714).
+         - Khi n lớn: trọng số của dữ liệu áp đảo siêu tham số tiên nghiệm nên
+           MAP hội tụ về MLE.
+================================================================================

@@ -1,0 +1,144 @@
+================================================================================
+BỘ BÀI TẬP MẪU & CHUẨN THUẬT TOÁN (CHƯƠNG 5 TỐI ƯU + CHƯƠNG 6 THỐNG KÊ / ML)
+Tuân thủ RULES.md, mlmath/ch5.py và mlmath/ch6.py
+================================================================================
+
+--------------------------------------------------------------------------------
+PHẦN I. CHUẨN THUẬT TOÁN ĐẦU VÀO / ĐẦU RA (THEO mlmath/ch5.py & ch6.py)
+--------------------------------------------------------------------------------
+1. Kiểu dữ liệu & Tính bất biến:
+   - Mọi vector 1D có shape (n,), ma trận 2D có shape (n, d), ép kiểu np.float64
+     bằng `np.array(..., dtype=np.float64, copy=True)`.
+   - Tuyệt đối KHÔNG sửa trực tiếp (in-place) mảng đầu vào của người dùng.
+   - Tuyệt đối KHÔNG dùng `@`, `np.dot`, `np.matmul`, `np.linalg.inv`, `np.linalg.det`
+     trong hàm tự cài; tái sử dụng `mlmath.ch1` (`inverse_gj`, `determinant`,
+     `matrix_mul`, `transpose`), `mlmath.ch2`, `mlmath.ch3`.
+
+2. Quy chuẩn xử lý lỗi (`ValueError`):
+   - Ném `ValueError` khi: sai số chiều (`ndim`), mảng rỗng, lệch kích thước,
+     chứa `NaN`/`inf`, tham số ngoài miền (`confidence` ngoài (0, 1), `tol <= 0`,
+     `lr <= 0`, `max_iter < 1`, `momentum` ngoài [0, 1), `n_sim < 10000`),
+     hoặc ma trận suy biến (`det == 0`).
+
+3. Chuẩn trả về cho thuật toán tối ưu (`mlmath/ch5.py`):
+   - `gradient_descent(f, grad_f, x0, lr, max_iter, tol, strategy, momentum)`
+     -> trả về `(x_opt, history)` với `x_opt.shape == (d,)`, `history` là list
+     các bản sao điểm lặp `[x_0, x_1, ..., x_K]`.
+   - `newton_method(f, grad_f, hess_f, x0, max_iter, tol)`
+     -> trả về `(x_opt, history)` dùng `mlmath.ch1.inverse_gj(H_k)`.
+
+
+--------------------------------------------------------------------------------
+PHẦN II. BÀI 1 (CƠ BẢN): KHOẢNG TIN CẬY, ĐỘ PHỦ & ĐỐI CHIẾU TỐI ƯU CH5
+--------------------------------------------------------------------------------
+1. Đề bài:
+Cho mẫu dữ liệu đo độ trễ suy luận (ms) của mô hình ML trên n = 25 lần chạy:
+  (a) Tính trung bình mẫu, phương sai có chệch S^2 và không chệch S'^2 bằng
+      `sample_mean`, `sample_variance`.
+  (b) Lập KTC 95% hai phía cho trung bình mu khi:
+      - Biết sigma = 5.0 (`ci_mean_known_var`)
+      - Chưa biết sigma (`ci_mean_unknown_var`)
+  (c) Lập KTC 95% hai phía cho phương sai sigma^2 (`ci_variance`).
+  (d) Trên tập test n_prop = 200 có k = 168 mẫu đúng, lập KTC 95% cho tỷ lệ p
+      (`ci_proportion`).
+  (e) Chạy mô phỏng Monte Carlo `simulate_ci_coverage` (true_mu = 50.0,
+      true_sigma = 5.0, n = 25, confidence = 0.95, n_sim = 10000) để kiểm chứng
+      độ phủ thực nghiệm hội tụ về 0.95 (sai số <= 0.015).
+  (f) [Liên kết Chương 5]: Tham số hóa sigma^2 = exp(eta), dùng `gradient_descent`
+      (strategy="backtracking") hoặc `newton_method` (`mlmath.ch5`) cực tiểu hóa
+      hàm log-likelihood âm f(mu, eta) = -l(mu, exp(eta)) và kiểm tra nghiệm
+      (mu*, exp(eta*)) khớp với (sample_mean, S^2) trong sai số < 1e-6.
+
+2. Dữ liệu đầu vào (file này):
+[BAI1_DATA_N25]
+25
+51.52 44.80 53.75 54.70 40.24 43.49 50.64 48.42 49.92 45.73 54.40 53.89 50.33 55.64 52.34 45.70 51.84 45.21 54.39 49.75 49.08 46.60 56.11 49.23 47.86
+
+[BAI1_PARAMS]
+sigma_known = 5.0
+confidence  = 0.95
+side        = two
+prop_k      = 168
+prop_n      = 200
+sim_true_mu = 50.0
+sim_true_sigma = 5.0
+sim_n       = 25
+sim_n_sim   = 10000
+opt_x0      = [45.0, 2.0]   (mu_0 = 45.0, eta_0 = 2.0 => sigma2_0 = e^2 ~ 7.389)
+
+3. Kết quả đầu ra kỳ vọng:
+  mean_x       = 49.823200
+  var_biased   = 16.578238  (S^2 = sigma^2_MLE)
+  var_unbiased = 17.268998  (S'^2)
+  ci_known_95  = (47.863236, 51.783164)
+  ci_unk_95    = (48.107853, 51.538547)
+  ci_var_95    = (10.528786, 33.420766)
+  ci_prop_95   = (0.789192, 0.890808)
+  sim_coverage in [0.935, 0.965]
+  ch5_opt_mle  -> mu* = 49.823200, exp(eta*) = 16.578238
+
+
+--------------------------------------------------------------------------------
+PHẦN III. BÀI 2 (ỨNG DỤNG ML): BỘ PHÂN LOẠI SINH GAUSSIAN (MLE + BAYES CHƯƠNG 4)
+--------------------------------------------------------------------------------
+1. Đề bài:
+Xây dựng Bộ phân loại sinh Gaussian (Gaussian Generative Classifier / QDA) cho
+bài toán 3 lớp (C = 3), 2 đặc trưng (k = 2):
+  - Huấn luyện (Chương 6 MLE):
+    + Ước lượng xác suất tiên nghiệm P(Y=c) = lambda_c bằng `mle_categorical`.
+    + Ước lượng (mu_c, Lambda_c) cho từng lớp c bằng `mle_normal_multivariate`.
+  - Suy luận (Chương 4 Quy tắc Bayes + Chương 1 Đại số tuyến tính):
+    + Dùng `mlmath.ch1` (`determinant`, `inverse_gj`, `matrix_mul`, `transpose`)
+      để tính log-posterior:
+        log P(Y=c | x) ~ ln(lambda_c) - 0.5 * [k*ln(2*pi) + ln(det(Lambda_c))
+                         + (x - mu_c)^T * Lambda_c^{-1} * (x - mu_c)]
+    + Chuẩn hóa xác suất hậu nghiệm bằng log-sum-exp và dự đoán argmax_c.
+  - [Kiểm chứng lồi Chương 5]: Kiểm tra dạng toàn phương chuẩn hóa
+    q_c(x) = 0.5 * (x - mu_c)^T Lambda_c^{-1} (x - mu_c) là hàm lồi chặt bằng
+    `is_convex_by_hessian` (`mlmath.ch5`) -> phải trả về True.
+
+2. File dữ liệu đầu vào (tách riêng để nạp trực tiếp):
+  - Tập huấn luyện (90 mẫu: 90 2 3): `data/bai2_train.txt`
+  - Tập kiểm thử (15 mẫu: 15 2):    `data/bai2_test.txt`
+
+3. Kết quả đầu ra kỳ vọng:
+  [Tham số MLE trên data/bai2_train.txt]
+  - Lớp 0: prior = 0.3333, mu_0 = [-0.0639, -0.1095],
+           Lambda_0 = [[0.5312, 0.0772], [0.0772, 0.4904]]
+  - Lớp 1: prior = 0.3333, mu_1 = [4.1238, 2.7018],
+           Lambda_1 = [[0.7099, -0.4154], [-0.4154, 1.5027]]
+  - Lớp 2: prior = 0.3333, mu_2 = [0.4941, 5.0780],
+           Lambda_2 = [[0.7015, 0.2669], [0.2669, 0.7676]]
+
+  [Đánh giá trên data/bai2_test.txt]
+  - Nhãn thật : [0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2]
+  - Dự đoán   : [0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2]
+  - Accuracy  : 93.33% (14/15)
+
+
+--------------------------------------------------------------------------------
+PHẦN IV. GIẢI THÍCH LÝ THUYẾT
+--------------------------------------------------------------------------------
+1. Nguyên nhân MLE phương sai bị chệch:
+   - MLE cho phương sai chuẩn 1D là S^2 = (1/n) * sum_{i=1}^n (x_i - X_bar)^2.
+   - Ta có E[sum (x_i - X_bar)^2] = (n - 1) * sigma^2, suy ra:
+       E[S^2] = ((n - 1) / n) * sigma^2 < sigma^2.
+   - Nguyên nhân: Vì không biết trung bình thực `mu`, ta thay bằng trung bình mẫu
+     `X_bar`. Mà `c = X_bar` là điểm cực tiểu hóa tổng bình phương sum (x_i - c)^2,
+     nên sum (x_i - X_bar)^2 <= sum (x_i - mu)^2; việc ước lượng `X_bar` đã tiêu
+     tốn 1 bậc tự do (chỉ còn n - 1 sai lệch độc lập). Chia cho n làm đánh giá
+     thấp phương sai thực (chệch âm); chia cho (n - 1) (hiệu chỉnh Bessel, S'^2)
+     sẽ cho ước lượng không chệch.
+
+2. Ý nghĩa của tiên nghiệm liên hợp (Conjugate Prior):
+   - Tiên nghiệm P(theta) được gọi là liên hợp với likelihood P(D | theta) nếu
+     hậu nghiệm P(theta | D) thuộc cùng họ phân phối với P(theta) (vd: Beta với
+     Bernoulli/Binomial; Normal với Normal).
+   - Ý nghĩa:
+     (1) Cho nghiệm giải tích đóng, cập nhật tuần tự (online) đơn giản bằng cách
+         cộng dồn siêu tham số (alpha <- alpha + m, beta <- beta + n - m).
+     (2) Siêu tham số đóng vai trò như "quan sát ảo" (pseudo-counts) thể hiện
+         niềm tin ban đầu.
+     (3) Điều chuẩn tự nhiên khi n nhỏ (tránh dự đoán cực đoan như p_MLE = 1.0
+         khi tung 3 lần đều ngửa) và tự động hội tụ về MLE khi n lớn.
+================================================================================
