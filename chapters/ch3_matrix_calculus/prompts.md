@@ -1,23 +1,22 @@
-# Prompt Tiêu Biểu — Chương [X] (`prompts.md`)
+# Prompt tiêu biểu — Chương 3
 
-*(Mỗi chương cần trích tối thiểu **2 prompt tiêu biểu**, trong đó **bắt buộc có ít nhất 1 prompt mà AI trả lời sai hoặc chưa tốt** kèm quá trình gỡ lỗi.)*
+*Các prompt dưới đây lấy từ phiên rà soát và sửa lỗi, không phải phiên viết code ban đầu. Nếu nhóm còn lịch sử prompt lúc viết code, hãy bổ sung.*
 
-## 1. Prompt tiêu biểu 1 (Thành công có kiểm soát)
-- **Hàm mục tiêu:** `[tên_hàm]`
-- **Người thực hiện & Công cụ:** [TV...] — [Công cụ + phiên bản]
+## 1. Rà soát repo
+- **Hàm mục tiêu:** bảng đạo hàm và Taylor
+- **Người thực hiện & Công cụ:** [ĐIỀN TÊN] — Claude Sonnet 5.5
 - **Prompt đã gửi:**
-  > "..."
-- **Tóm tắt kết quả AI:** ...
-- **Cách kiểm chứng & Oracle:** So sánh với `[tên hàm oracle / đáp án tính tay]`, kết quả khớp với sai số `...`.
+  > "Rà soát toàn bộ repo (BÁO CÁO ĐI KÈM VỚI GỢI Ý SỬA CODE, ...)" (trích phần đầu)
+- **Tóm tắt kết quả AI:** Báo cáo bảng đạo hàm chỉ đối chiếu đạo hàm số, và test hội tụ Taylor không kiểm tra hội tụ.
+- **Cách kiểm chứng:** Đọc test và đối chiếu với yêu cầu trong spec.md.
 
-
-## 2. Prompt tiêu biểu 2 (BẮT BUỘC: AI trả lời sai hoặc chưa tốt & quá trình gỡ lỗi)
-- **Hàm mục tiêu:** `[tên_hàm]`
-- **Người thực hiện & Công cụ:** [TV...] — [Công cụ + phiên bản]
-- **Prompt ban đầu:**
-  > "..."
-- **Lỗi phát hiện ở bước Kiểm chứng:** (ví dụ: sai với ma trận cần hoán vị hàng `pivot = 0`, hoặc sai số gradient checking `> 1e-6`)
-- **Nguyên nhân gốc:** (ví dụ: AI quên đổi dấu định thức khi hoán vị 2 hàng / quên chia cho `n`)
+## 2. Ca AI trả lời chưa tốt và cách sửa
+- **Hàm mục tiêu:** `numerical_hessian`
+- **Người thực hiện & Công cụ:** [ĐIỀN TÊN] — Claude Sonnet 5.5
+- **Prompt ban đầu:** prompt ở mục 1.
+- **Lỗi phát hiện ở bước kiểm chứng:** Lần rà đầu không phát hiện Hessian số sai 0.51 khi |x| cỡ 7e3.
+- **Nguyên nhân gốc:** Delta tuyệt đối, sai số làm tròn lớn khi giá trị f lớn.
 - **Prompt sửa lỗi đã gửi:**
-  > "..."
-- **Kết quả sau sửa & Bài học rút ra:** ...
+  > "chỉ tập trung sửa, rà soát, bổ sung chương 2 và chương 3"
+- **Cách sửa:** Stress test nhiều thang; bổ sung test SymPy và test bậc hội tụ; ghi hạn chế delta vào analysis.md (chưa đổi code).
+- **Bài học:** Người gọi phải chọn delta theo thang của biến.
