@@ -28,8 +28,71 @@ def numerical_jacobian(
 def numerical_hessian(
     f: Callable[[np.ndarray], float], x: np.ndarray, delta: float = 1e-4
 ) -> np.ndarray:
-    """Tính ma trận Hessian bằng sai phân trung tâm cho hàm f: R^n -> R."""
-    raise NotImplementedError
+    """Tính ma trận Hessian bằng sai phân trung tâm cho hàm f: R^n -> R.
+
+    Công thức:
+        - Đường chéo (i == j):
+          H_{ii} = (f(x + delta*e_i) - 2*f(x) + f(x - delta*e_i)) / delta^2
+        - Ngoài đường chéo (i != j):
+          H_{ij} = (f(x+d*e_i+d*e_j) - f(x+d*e_i-d*e_j) - f(x-d*e_i+d*e_j) + f(x-d*e_i-d*e_j)) / (4*delta^2)
+
+    Tham số:
+        f: Hàm vô hướng nhận vector 1D shape (n,) và trả về float.
+        x: Điểm cần tính Hessian, mảng 1D shape (n,).
+        delta: Bước sai phân (> 0).
+
+    Giá trị trả về:
+        Ma trận Hessian đối xứng kích thước (n, n) kiểu float64.
+
+    Trường hợp biên:
+        Ném ValueError nếu x không phải mảng 1D, rỗng, chứa NaN/inf hoặc delta <= 0.
+
+    Độ phức tạp:
+        Thời gian O(n^2) lần gọi f, không gian O(n^2).
+    """
+    raw = np.asarray(x)
+    if raw.ndim != 1 or raw.shape[0] == 0:
+        raise ValueError(f"Tham số `x` phải là vector 1D khác rỗng, nhận được shape={raw.shape}.")
+    x_arr = np.array(raw, dtype=np.float64, copy=True)
+    if not np.all(np.isfinite(x_arr)):
+        raise ValueError("Vector `x` chứa NaN hoặc inf.")
+    if isinstance(delta, bool) or not isinstance(delta, (int, float, np.floating)):
+        raise ValueError(f"Tham số `delta` phải là số thực dương, nhận được {delta!r}.")
+    d = float(delta)
+    if not np.isfinite(d) or d <= 0.0:
+        raise ValueError(f"Tham số `delta` phải > 0 và hữu hạn, nhận được {delta}.")
+
+    n = x_arr.shape[0]
+    H = np.zeros((n, n), dtype=np.float64)
+    fx = float(f(x_arr))
+
+    for i in range(n):
+        x_plus = x_arr.copy()
+        x_minus = x_arr.copy()
+        x_plus[i] += d
+        x_minus[i] -= d
+        H[i, i] = (float(f(x_plus)) - 2.0 * fx + float(f(x_minus))) / (d * d)
+
+    denom = 4.0 * d * d
+    for i in range(n):
+        for j in range(i + 1, n):
+            x_pp = x_arr.copy()
+            x_pm = x_arr.copy()
+            x_mp = x_arr.copy()
+            x_mm = x_arr.copy()
+            x_pp[i] += d
+            x_pp[j] += d
+            x_pm[i] += d
+            x_pm[j] -= d
+            x_mp[i] -= d
+            x_mp[j] += d
+            x_mm[i] -= d
+            x_mm[j] -= d
+            val = (float(f(x_pp)) - float(f(x_pm)) - float(f(x_mp)) + float(f(x_mm))) / denom
+            H[i, j] = val
+            H[j, i] = val
+
+    return H
 
 
 def grad_linear(a: np.ndarray) -> np.ndarray:
