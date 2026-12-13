@@ -13,7 +13,7 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from mlmath import ch1, ch6
+from mlmath import ch1, ch5, ch6
 
 
 def load_train_txt(path: Path) -> tuple[np.ndarray, np.ndarray, int]:
@@ -126,24 +126,42 @@ def main() -> None:
     train_path = data_dir / "bai2_train.txt"
     test_path = data_dir / "bai2_test.txt"
 
-    if not train_path.exists() or not test_path.exists():
-        print("Chưa tìm thấy dữ liệu đầu vào:")
-        print(f"  - {train_path}")
-        print(f"  - {test_path}")
+    if not train_path.exists():
+        print(f"Chưa tìm thấy tập huấn luyện: {train_path}")
         return
 
     X_train, y_train, n_classes = load_train_txt(train_path)
-    X_test, y_test = load_test_txt(test_path)
-
     clf = GaussianGenerativeClassifier().fit(X_train, y_train, n_classes=n_classes)
-    probs = clf.predict_proba(X_test)
-    y_pred = np.argmax(probs, axis=1)
-    acc = float(np.mean(y_pred == y_test)) * 100.0
 
     print("=== THAM SỐ MLE ƯỚC LƯỢNG TRÊN TẬP TRAIN ===")
     for c in range(n_classes):
         print(f"Lớp {c}: prior = {clf.priors_[c]:.4f}, mu_{c} = {np.round(clf.means_[c], 4).tolist()}")
         print(f"        Lambda_{c} = {np.round(clf.covs_[c], 4).tolist()}")
+
+    print("\n=== KIỂM CHỨNG TÍNH LỒI (CHƯƠNG 5: is_convex_by_hessian) ===")
+    rng = np.random.default_rng(42)
+    sample_pts = rng.uniform(-2.0, 6.0, size=(8, clf.n_features_))
+    for c in range(n_classes):
+        mu_c = clf.means_[c]
+        inv_c = clf.inv_covs_[c]
+        k = clf.n_features_
+
+        def q_c(x_vec: np.ndarray, _mu=mu_c, _inv=inv_c, _k=k) -> float:
+            diff = (x_vec - _mu).reshape(_k, 1)
+            return 0.5 * float(ch1.matrix_mul(ch1.transpose(diff), ch1.matrix_mul(_inv, diff))[0, 0])
+
+        is_conv = ch5.is_convex_by_hessian(q_c, sample_pts)
+        print(f"Lớp {c}: q_{c}(x) = 0.5*(x-mu_{c})^T Lambda_{c}^-1 (x-mu_{c}) lồi (Hessian) -> {is_conv}")
+        assert is_conv is True
+
+    if not test_path.exists():
+        print(f"\nChưa có file tập kiểm thử {test_path} (sẽ chạy đánh giá 15 mẫu ngay khi nạp file).")
+        return
+
+    X_test, y_test = load_test_txt(test_path)
+    probs = clf.predict_proba(X_test)
+    y_pred = np.argmax(probs, axis=1)
+    acc = float(np.mean(y_pred == y_test)) * 100.0
 
     print("\n=== DỰ ĐOÁN TRÊN TẬP TEST ===")
     print(f"Nhãn thật : {y_test.tolist()}")

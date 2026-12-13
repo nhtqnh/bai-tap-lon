@@ -12,7 +12,7 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from mlmath import ch6
+from mlmath import ch5, ch6
 
 
 def main() -> None:
@@ -69,6 +69,44 @@ def main() -> None:
     assert np.allclose(ci_var, (10.528786, 33.420766), atol=1e-5)
     assert np.allclose(ci_prop, (0.789192, 0.890808), atol=1e-5)
     assert 0.935 <= sim_cov <= 0.965
+
+    # (f) Liên kết Chương 5: cực tiểu hóa f(mu, eta) = -l(mu, exp(eta))
+    n = float(len(latencies))
+
+    def neg_log_lik(theta: np.ndarray) -> float:
+        mu, eta = float(theta[0]), float(theta[1])
+        sigma2 = float(np.exp(eta))
+        sse = float(np.sum((latencies - mu) ** 2))
+        return 0.5 * n * float(np.log(2.0 * np.pi)) + 0.5 * n * eta + 0.5 * sse / sigma2
+
+    def grad_nll(theta: np.ndarray) -> np.ndarray:
+        mu, eta = float(theta[0]), float(theta[1])
+        sigma2 = float(np.exp(eta))
+        diff = latencies - mu
+        d_mu = -float(np.sum(diff)) / sigma2
+        d_eta = 0.5 * n - 0.5 * float(np.sum(diff * diff)) / sigma2
+        return np.array([d_mu, d_eta], dtype=np.float64)
+
+    def hess_nll(theta: np.ndarray) -> np.ndarray:
+        mu, eta = float(theta[0]), float(theta[1])
+        sigma2 = float(np.exp(eta))
+        diff = latencies - mu
+        h_mm = n / sigma2
+        h_me = float(np.sum(diff)) / sigma2
+        h_ee = 0.5 * float(np.sum(diff * diff)) / sigma2
+        return np.array([[h_mm, h_me], [h_me, h_ee]], dtype=np.float64)
+
+    x0 = np.array([45.0, 2.0], dtype=np.float64)
+    theta_gd, hist_gd = ch5.gradient_descent(
+        neg_log_lik, grad_nll, x0, lr=1.0, max_iter=2000, tol=1e-9, strategy="backtracking"
+    )
+    theta_nt, hist_nt = ch5.newton_method(neg_log_lik, grad_nll, hess_nll, x0, max_iter=100, tol=1e-10)
+
+    print("\n=== (f) LIÊN KẾT CHƯƠNG 5: TỐI ƯU SỐ NEGATIVE LOG-LIKELIHOOD ===")
+    print(f"GD (backtracking, {len(hist_gd) - 1} bước): mu* = {theta_gd[0]:.6f}, exp(eta*) = {np.exp(theta_gd[1]):.6f}")
+    print(f"Newton ({len(hist_nt) - 1} bước):           mu* = {theta_nt[0]:.6f}, exp(eta*) = {np.exp(theta_nt[1]):.6f}")
+    assert abs(theta_gd[0] - mean_x) < 1e-6 and abs(np.exp(theta_gd[1]) - var_biased) < 1e-6
+    assert abs(theta_nt[0] - mean_x) < 1e-6 and abs(np.exp(theta_nt[1]) - var_biased) < 1e-6
 
     print("\n=== KIỂM TRA TRƯỜNG HỢP BIÊN (ValueError) ===")
     edge_cases = [
