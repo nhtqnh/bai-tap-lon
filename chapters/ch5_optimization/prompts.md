@@ -20,7 +20,7 @@
 
 ---
 
-## 2. Prompt tiêu biểu 2 (BẮT BUỘC: Lỗi thực tế ở `newton_method` khi khởi tạo ngoài vùng lồi & quá trình gỡ lỗi)
+## 2. Prompt tiêu biểu 2 (BẮT BUỘC: Lỗi thực tế ở `newton_method` khi khởi tạo ngoài vùng lồi & quá trình gỡ lỗi) 
 - **Hàm mục tiêu:** `newton_method` trong [ch5.py](../../mlmath/ch5.py)
 - **Người thực hiện & Công cụ:** TV2 *(điền tên thành viên)* — Antigravity (Gemini 4 Neon)
 - **Prompt ban đầu / Bối cảnh kiểm chứng:**
