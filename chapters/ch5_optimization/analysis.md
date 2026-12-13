@@ -56,7 +56,7 @@ $$n\sigma^2 = \mathbb{E}\left[\sum_{i=1}^n (x_i - \bar{x})^2\right] + \sigma^2 \
 - **Nguyên nhân cốt lõi:** Vì không biết trung bình thực $\mu$, MLE thay thế bằng trung bình mẫu $\bar{x}$ — chính là điểm làm cực tiểu hóa $\sum_{i=1}^n (x_i - c)^2$. Do đó $\sum (x_i - \bar{x})^2 \le \sum (x_i - \mu)^2$ (mất 1 bậc tự do), khiến $S^2$ luôn **đánh giá thấp hơn** phương sai thực một lượng $\frac{\sigma^2}{n}$ (chệch âm).
 - **Khắc phục:** Dùng hiệu chỉnh Bessel chia cho $n - 1$ thu được $S'^2$ là ước lượng **không chệch** ($\mathbb{E}[S'^2] = \sigma^2$). Khi $n \to \infty$, $\frac{n-1}{n} \to 1$ nên $S^2$ là ước lượng tiệm cận không chệch.
 
-### 2.2. Ý nghĩa của tiên nghiệm liên hợp (Conjugate Prior)
+### 2.2. Ý nghĩa của tiên nghiệm liên hợp (Conjugate Prior) 
 Tiên nghiệm $P(\theta)$ gọi là **liên hợp** với likelihood $P(\mathcal{D} \mid \theta)$ nếu hậu nghiệm $P(\theta \mid \mathcal{D})$ thuộc **cùng một họ phân phối** với $P(\theta)$ (ví dụ: $\mathrm{Beta}(\alpha, \beta)$ với Bernoulli/Binomial cho hậu nghiệm $\mathrm{Beta}(m + \alpha, n - m + \beta)$).
 
 **3 ý nghĩa quan trọng trong Machine Learning:**
