@@ -104,7 +104,7 @@ if __name__ == "__main__":
     grad_at_opt = ridge_grad(X_reg, y_reg, w_opt, reg_lambda=0.5)
 
     print("=== Bài tự đặt 2A: Ridge Regression ===")
-    print(f"Sai so gradient tuong doi: {np.linalg.norm(g_ridge_exact - g_ridge_num) / np.linalg.norm(g_ridge_exact):.3e}")
+    print(f"Sai so gradient tuong doi: {ch2.norm_l2(g_ridge_exact - g_ridge_num) / ch2.norm_l2(g_ridge_exact):.3e}")
     print(f"Hessian xac dinh duong (Sylvester ch2): {H_ridge_pd}")
     print(f"||grad L(w*)||_inf tai nghiem Cholesky: {ch2.norm_linf(grad_at_opt):.3e}")
 
@@ -116,6 +116,6 @@ if __name__ == "__main__":
     H_log_pd = ch2.is_positive_definite_sylvester(H_log_exact)
 
     print("\n=== Bài tự đặt 2B: Binary Logistic Regression (L2) ===")
-    print(f"Sai so gradient tuong doi: {np.linalg.norm(g_log_exact - g_log_num) / np.linalg.norm(g_log_exact):.3e}")
+    print(f"Sai so gradient tuong doi: {ch2.norm_l2(g_log_exact - g_log_num) / ch2.norm_l2(g_log_exact):.3e}")
     print(f"Sai so Hessian max: {np.max(np.abs(H_log_exact - H_log_num)):.3e}")
     print(f"Hessian xac dinh duong (Sylvester ch2): {H_log_pd}")

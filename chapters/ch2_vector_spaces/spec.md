@@ -2,8 +2,6 @@
 
 Tài liệu này đặc tả đầy đủ công thức toán học, quy ước biểu diễn, đầu vào/đầu ra, điều kiện biên, ràng buộc thư viện và oracle kiểm chứng cho các hàm trong [ch2.py](../../mlmath/ch2.py) và các bài tập trong `chapters/ch2_vector_spaces/src/`, bám sát giáo trình Chương 2 và tuân thủ [RULES.md](../../flow/RULES.md).
 
----
-
 ## 1. Mục tiêu
 Cài đặt từ đầu bằng Python 3.10+ và NumPy (chỉ dùng mảng và các phép toán phần tử/tích ma trận `@`; **tuyệt đối không** dùng `np.linalg.*`, `scipy.linalg.*`, `np.roots`, `np.poly`):
 1. **Hệ véc tơ, độc lập tuyến tính, hạng, trích cơ sở và số chiều** trong $\mathbb{R}^n$.
@@ -14,25 +12,21 @@ Cài đặt từ đầu bằng Python 3.10+ và NumPy (chỉ dùng mảng và c�
 6. **Trị riêng, vector riêng và chéo hóa trực giao:** đa thức đặc trưng (Faddeev–LeVerrier), không gian riêng $N_\lambda$, tìm trị riêng/vector riêng (Jacobi cho ma trận đối xứng thực; Hessenberg + Francis QR + RREF phức cho ma trận tổng quát), chéo hóa trực giao $P^T A P = D$ và lũy thừa $A^k = P D^k P^{-1}$.
 7. **Ma trận xác định dương & Vết:** kiểm tra bằng tiêu chuẩn Sylvester ($\det(A_k) > 0$), tự cài khai triển Cholesky $A = L L^H$, và `matrix_trace(A)`.
 
----
-
 ## 2. Quy ước chung & Ràng buộc toàn chương
 - **Kiểu dữ liệu:** Mặc định chuẩn hóa mảng thực về `np.float64` (tạo bản sao `copy=True`, **không** sửa đổi in-place mảng đầu vào). Riêng các hàm hỗ trợ số phức (`norm_frobenius`, `cholesky_decomposition`, `eigenvalues_eigenvectors`, `eigenspace`) chuyển mảng phức về `np.complex128`.
 - **Quy ước vector và cơ sở (theo giáo trình Chương 2):**
+  - “Ngưỡng sai số tol được quy về ngưỡng tương đối theo độ lớn ma trận threshold = tol * _scale(A) với _scale(A) = max|a_ij| (hoặc 1.0 nếu ma trận toàn 0) để ổn định trên ma trận có phần tử rất lớn hoặc rất nhỏ.” Áp dụng cho pivot, phần dưới căn và độ lệch đối xứng; riêng Gram–Schmidt so `||u'_j||` với `tol * ||u_j||`. Đánh đổi: `diag(1e12, 1)` được xem là hạng 1.
   - Tọa độ véc tơ $u \in \mathbb{R}^n$ trong NumPy biểu diễn bằng mảng 1D `shape (n,)` (tương ứng cột tọa độ $[u]$ khi nhân ma trận).
   - Trong `is_linearly_independent`, `vector_system_rank`, `extract_basis`: mặc định `row_vectors=True` (mỗi **hàng** của mảng 2D `(m, n)` là một véc tơ trong $\mathbb{R}^n$, khớp với ma trận liên kết hàng $B^*$ ở VD1 trang 9); hỗ trợ `row_vectors=False` khi các véc tơ xếp theo cột `(n, m)`.
   - Trong `change_of_basis_matrix(B, S)`, `gram_schmidt(V)`, `linear_map_kernel_image(A)`, `orthogonal_diagonalize(A)`, `eigenvalues_eigenvectors(A)`: mỗi véc tơ là một **cột** (khớp ký hiệu $B^* = ([u_1]\ \dots\ [u_n])$ và $P = ([p_1]\ \dots\ [p_n])$ ở trang 10–11, 31–32).
 - **Thư viện bị cấm trong `mlmath/ch2.py`:** `np.linalg.{inv, solve, det, matrix_rank, qr, eig, eigh, eigvals, cholesky, svd, lstsq, pinv}`, `scipy.linalg.*`, `np.roots`, `np.poly`, `np.linalg.norm`. Được tái sử dụng các hàm đã tự cài ở `mlmath/ch1.py` (`det_gauss`, `inverse_gj`, `matrix_rank`, `is_symmetric`, `is_hermitian`).
 - **Xử lý lỗi:** Đầu vào sai số chiều, kích thước rỗng, không khớp chiều, `tol <= 0`, `p < 1`, ma trận suy biến / không khả nghịch / không xác định dương đều ném `ValueError` (hoặc `TypeError` khi sai kiểu không phải số thực/phức như `bool`).
-- **Ý nghĩa của `tol`:** ngưỡng **tương đối**. Pivot, phần dưới căn, độ lệch đối xứng được so với `tol * max|A|`; Gram–Schmidt so `||u'_j||` với `tol * ||u_j||`. Nhờ vậy kết quả không đổi khi nhân ma trận với một hằng số. Đánh đổi: ma trận lệch thang rất mạnh như `diag(1e12, 1)` được xem là hạng 1.
-
----
 
 ## 3. Đặc tả chi tiết các hàm trong `mlmath/ch2.py`
 
 ### 3.1. Hệ vector, hạng và cơ sở
 1. `vector_system_rank(vectors, tol=1e-10, *, row_vectors=True) -> int`
-   - Đưa ma trận liên kết $B^*$ về dạng bậc thang bằng khử Gauss có partial pivoting, đếm số cột/hàng trụ có $|u_{pi}| > \mathrm{tol}$.
+   - Đưa ma trận liên kết $B^*$ về dạng bậc thang bằng khử Gauss có partial pivoting, đếm số cột/hàng trụ có $|u_{pi}| > \mathrm{tol} \cdot \max|a_{ij}|$.
    - Biên: hệ toàn véc tơ $0 \implies 0$; hệ $m > n \implies \mathrm{rank} \le n$; mảng 1D hoặc rỗng $\implies$ `ValueError`.
 2. `is_linearly_independent(vectors, tol=1e-10, *, row_vectors=True) -> bool`
    - Hệ gồm $m$ véc tơ trong $\mathbb{R}^n$ độc lập tuyến tính $\iff m \le n$ và $\mathrm{rank}(B^*) = m$.
@@ -82,7 +76,7 @@ Cài đặt từ đầu bằng Python 3.10+ và NumPy (chỉ dùng mảng và c�
    - `im_basis` (shape `(m, r)`): lấy các cột `pivots` của $A$ gốc.
    - `ker_basis` (shape `(n, n - r)`): với mỗi $f_k \in \text{free\_cols}$, đặt $x_{f_k} = 1$, các biến tự do khác $= 0$, và $x_{p_i} = -R_{i, f_k}$.
    - Thỏa mãn $A \cdot \text{ker\_basis} = 0$, $\dim \mathrm{Im}(f) + \dim \mathrm{Ker}(f) = n$.
-3. `similar_matrix(A, P) -> np.ndarray`:
+3. `similar_matrix(A, P, tol=1e-12) -> np.ndarray`:
    - Tính $A' = P^{-1} A P$ với $P^{-1}$ tính bằng `mlmath.ch1.inverse_gj(P)`.
 - **Oracle:**
   1. VD8 trang 18–19: $f(x,y,z) = (2x, x+y, x-y, x+z) \implies \dim \mathrm{Im} = 3, \dim \mathrm{Ker} = 0$.
@@ -111,20 +105,18 @@ Cài đặt từ đầu bằng Python 3.10+ và NumPy (chỉ dùng mảng và c�
 ### 3.7. Ma trận xác định dương, Cholesky và Vết
 1. `is_positive_definite_sylvester(A, tol=1e-10) -> bool`:
    - Nếu `A` không vuông hoặc rỗng $\implies$ `ValueError`.
-   - Nếu `A` không đối xứng (`max|A - A^T| > tol`) $\implies$ `False`.
+   - Nếu `A` không đối xứng (`max|A - A^T| > tol * max|A|`) $\implies$ `False`.
    - Trên ma trận chuẩn hóa $A / \max|a_{ij}|$, kiểm tra $\Delta_k / \Delta_{k-1} > \text{tol}$ ($\Delta_0 = 1$, $\Delta_k = \det A[:k,:k]$ tính bằng `mlmath.ch1.det_gauss`) với mọi $k$.
 2. `cholesky_decomposition(A, tol=1e-10) -> np.ndarray`:
    - Hỗ trợ ma trận đối xứng thực và Hermitian phức ($A = A^H$ trong sai số `tol`). Nếu không vuông/không đối xứng (Hermitian) $\implies$ `ValueError`.
    - Tính ma trận tam giác dưới $L$ theo từng cột/hàng:
      $$L_{jj} = \sqrt{\mathrm{Re}(A_{jj}) - \sum_{k=0}^{j-1} |L_{jk}|^2}, \quad L_{ij} = \frac{1}{L_{jj}} \left(A_{ij} - \sum_{k=0}^{j-1} L_{ik} \overline{L_{jk}}\right) \quad (i > j).$$
-   - Nếu biểu thức dưới căn $\le \mathrm{tol}$ (ma trận không xác định dương) $\implies$ `ValueError`.
+   - Nếu biểu thức dưới căn $\le \mathrm{tol} \cdot \max|a_{ij}|$ (ma trận không xác định dương) $\implies$ `ValueError`.
 3. `matrix_trace(A) -> float`:
    - Tổng đường chéo chính $\sum_{i=0}^{n-1} A_{ii}$ (yêu cầu ma trận vuông khác rỗng).
 - **Oracle:**
   1. VD6 & VD7 trang 33–35: $A = \begin{pmatrix} 5 & 2 & -1 \\ 2 & 1 & -1 \\ -1 & -1 & 3 \end{pmatrix}$ ($\det A_k = 5, 1, 1 > 0 \implies$ PD), $B = \begin{pmatrix} 1 & -1 \\ -1 & 1 \end{pmatrix}$ (PSD $\to$ không PD), $C = -A$ (ND $\to$ không PD), $U = D^H D = \begin{pmatrix} 2 & 1 \\ 1 & 4 \end{pmatrix}$ (PD).
   2. Đối chiếu `np.linalg.cholesky(A)`, kiểm tra $L L^H = A$, $L$ tam giác dưới với đường chéo dương, và $\mathrm{trace}(A)$ khớp `np.trace(A)` và $\sum \lambda_i$.
-
----
 
 ## 4. Đặc tả bài tập mẫu & 2 bài tự đặt (`chapters/ch2_vector_spaces/src/`)
 1. **Ví dụ mẫu & Hình cầu đơn vị:**

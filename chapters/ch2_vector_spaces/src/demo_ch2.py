@@ -72,6 +72,13 @@ def run_lecture_examples() -> None:
     print(f"trace(B) = {ch2.matrix_trace(B_sym)}, tong tri rieng = {np.sum(np.diag(D_orth))}")
 
     print("\n=== 7. Xác định dương (Sylvester) & Cholesky (VD7, trang 34-35) ===")
+    # Đa thức đặc trưng, trị riêng và không gian riêng của cùng ma trận B_sym
+    coeffs = ch2.characteristic_polynomial(B_sym)
+    eigvals, _ = ch2.eigenvalues_eigenvectors(B_sym)
+    N5 = ch2.eigenspace(B_sym, 5.0)
+    print(f"Đa thức đặc trưng: {np.round(coeffs, 6)}")
+    print(f"Trị riêng: {np.round(eigvals, 6)}, dim N(5) = {N5.shape[1]}")
+
     A_pd = np.array([[5.0, 2.0, -1.0], [2.0, 1.0, -1.0], [-1.0, -1.0, 3.0]])
     B_psd = np.array([[1.0, -1.0], [-1.0, 1.0]])
     L_chol = ch2.cholesky_decomposition(A_pd)

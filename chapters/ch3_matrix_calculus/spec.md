@@ -2,6 +2,8 @@
 
 Tài liệu này đặc tả đầy đủ công thức toán học, quy ước bố trí đạo hàm (mẫu số — denominator layout), đầu vào/đầu ra, điều kiện biên, ràng buộc thư viện và oracle kiểm chứng cho các hàm trong [ch3.py](../../mlmath/ch3.py) và các bài tập trong `chapters/ch3_matrix_calculus/src/`, bám sát giáo trình Chương 3 và tuân thủ [RULES.md](../../flow/RULES.md).
 
+---
+
 ## 1. Mục tiêu
 Cài đặt từ đầu bằng Python 3.10+ và NumPy (chỉ dùng mảng và các phép toán cơ bản; tái sử dụng `det_gauss` và `inverse_gj` từ `mlmath.ch1`, `is_positive_definite_sylvester` và `cholesky_decomposition` từ `mlmath.ch2`; **không** dùng thư viện tính đạo hàm tự động như PyTorch/JAX hay `np.linalg.*` trong phần cài đặt cốt lõi):
 1. **Đạo hàm số (Numerical Gradient):** cài đặt bằng sai phân tiến $o(\delta)$ và sai phân trung tâm $o(\delta^2)$, hỗ trợ biến vector lẫn biến ma trận; vẽ đồ thị hội tụ sai số theo $\delta$ trên thang log–log để minh họa bậc $o(\delta)$, $o(\delta^2)$ và hiện tượng tăng sai số làm tròn khi $\delta$ quá nhỏ.
@@ -9,6 +11,8 @@ Cài đặt từ đầu bằng Python 3.10+ và NumPy (chỉ dùng mảng và c�
 3. **Bảng công thức đạo hàm giải tích cơ bản:** cài đặt ít nhất 8 (cụ thể 12+) hàm trong bảng trang 49 giáo trình (`a^T x`, `Ax`, `x^T A x`, `||x||_2^2`, `||Ax - b||_2^2`, `a^T x x^T b`, `trace(X)`, `trace(AX)`, `trace(X^T A X)`, `trace(A^T X B)`, `a^T X b`, `||X||_F^2`, `||AX - B||_F^2`, `det(X)`), kiểm tra tự động toàn bộ bảng bằng đạo hàm số và SymPy.
 4. **Quy tắc tích và quy tắc chuỗi** theo đúng bố trí mẫu số của giáo trình (thứ tự nhân ma trận không giao hoán).
 5. **Khai triển Taylor bậc 1 và bậc 2** cho hàm 2 biến (và tổng quát $n$ biến), kèm đồ thị sai số xấp xỉ khi điểm tiến gần tâm khai triển.
+
+---
 
 ## 2. Quy ước bố trí đạo hàm (BẮT BUỘC theo giáo trình Chương 3)
 1. **Hàm vô hướng biến vector** $f: \mathbb{R}^n \to \mathbb{R}$ (công thức 3.6–3.7, trang 42):
@@ -31,6 +35,8 @@ Cài đặt từ đầu bằng Python 3.10+ và NumPy (chỉ dùng mảng và c�
    $$\nabla_X \det(X) = (X^*)^T = \det(X) \cdot (X^{-1})^T.$$
    Theo `RULES.md` mục 5.4, ta cài đặt đúng $\det(X) (X^{-1})^T$ và ghi rõ mâu thuẫn đánh máy của slide trong `analysis.md`.
 
+---
+
 ## 3. Đặc tả chi tiết các hàm trong `mlmath/ch3.py`
 
 ### 3.1. Đạo hàm số, Jacobian số và Hessian số
@@ -52,7 +58,6 @@ Cài đặt từ đầu bằng Python 3.10+ và NumPy (chỉ dùng mảng và c�
    - Phần tử ngoài chéo ($i \neq j$):
      $$H_{ij} = H_{ji} = \frac{f(x + \delta e_i + \delta e_j) - f(x + \delta e_i - \delta e_j) - f(x - \delta e_i + \delta e_j) + f(x - \delta e_i - \delta e_j)}{4\delta^2}.$$
    - Trả về ma trận đối xứng shape `(n, n)` với sai số $O(\delta^2)$.
-- **Giới hạn ổn định số học:** Do dùng bước `delta=1e-4` cố định, khi $|x|$ rất lớn (ví dụ cỡ $7000$), phép sai phân bậc hai chịu sai số triệt tiêu chữ số có nghĩa và khuếch đại khi chia cho $\delta^2$ (sai số có thể lên tới $\sim 0.5$).
 - **Oracle:** Sai số tương đối giữa `numerical_gradient_central` và giải tích $< 10^{-6}$ (thực tế $\sim 10^{-10}$ với $\delta = 10^{-5}$); `numerical_jacobian` khớp `(sympy_jacobian).T`; `numerical_hessian` khớp Hessian giải tích và đối xứng.
 
 ### 3.2. Bảng các đạo hàm giải tích (mục 3.6, trang 45–49)
@@ -70,7 +75,7 @@ Các hàm bắt buộc (8 hàm cốt lõi trong stub + các hàm mở rộng t�
 11. `grad_bilinear(a, b)`: $f(X) = a^T X b$ ($a \in \mathbb{R}^m, b \in \mathbb{R}^n$) $\implies \nabla_X f(X) = a b^T \in \mathbb{R}^{m \times n}$.
 12. `grad_frobenius_sq(X)`: $f(X) = \|X\|_F^2 = \mathrm{trace}(X^T X) \implies \nabla_X f(X) = 2 X$.
 13. `grad_frobenius_axb(A, X, B)`: $f(X) = \|A X - B\|_F^2 \implies \nabla_X f(X) = 2 A^T (A X - B)$.
-14. `grad_det(X, tol=1e-12)`: $f(X) = \det(X)$ ($X \in \mathbb{R}^{n \times n}$ khả nghịch) $\implies \nabla_X f(X) = \det(X) \cdot (X^{-1})^T$, tính bằng `det_gauss(X, tol=tol)` và `inverse_gj(X, tol=tol).T` từ `mlmath.ch1` (ném `ValueError` khi $|\det(X)| \le \text{tol}$).
+14. `grad_det(X, tol=1e-12)`: $f(X) = \det(X)$ ($X \in \mathbb{R}^{n \times n}$ khả nghịch) $\implies \nabla_X f(X) = \det(X) \cdot (X^{-1})^T$, tính bằng `det_gauss(X)` và `inverse_gj(X).T` từ `mlmath.ch1` (ném `ValueError` khi $\det(X) = 0$).
 - **Oracle:** Kiểm tra toàn bộ bảng tự động với `numerical_gradient_central` và `numerical_jacobian` (sai số tương đối $< 10^{-6}$ trên nhiều seed và kích thước $1\times 1$, chữ nhật, vuông) và đối chiếu SymPy.
 
 ### 3.3. Khai triển Taylor `taylor_approx_2d(f_val, grad, hess, delta_x, order=2)`
@@ -81,11 +86,7 @@ Các hàm bắt buộc (8 hàm cốt lõi trong stub + các hàm mở rộng t�
 - **Biên:** `order` không thuộc `{1, 2}`, sai shape giữa `grad`, `hess`, `delta_x`, `order == 2` mà `hess is None` $\implies$ `ValueError`.
 - **Oracle:** VD7 trang 42 ($f(x_1, x_2) = x_1^2 - 2 x_1 x_2 + 2 x_2^2$ là đa thức bậc 2 nên xấp xỉ Taylor bậc 2 cho sai số $\approx 0$!); với hàm phi tuyến $f(x, y) = e^{0.5 x} \cos(y) + x^2 y$, sai số $|f(x + h) - T_1(h)| = O(\|h\|^2)$ và $|f(x + h) - T_2(h)| = O(\|h\|^3)$.
 
-##### 3.4. Quy tắc tích và quy tắc chuỗi
-1. `product_rule_grad(f_val, g_val, grad_f, grad_g) -> np.ndarray`:
-    - Công thức (3.11): $\nabla(f(x)^T g(x)) = (\nabla f(x)) \cdot g(x) + (\nabla g(x)) \cdot f(x)$, với `f_val, g_val` shape `(k,)` và `grad_f, grad_g` shape `(m, k)` $\to$ trả về shape `(m,)`.
-2. `chain_rule_grad(grad_f, grad_g) -> np.ndarray`:
-    - Công thức (3.13): $\nabla_x g(f(x)) = \nabla_x f(x) \cdot \nabla_f g(f)$, với `grad_f` shape `(m, k)` và `grad_g` shape `(k,)` hoặc `(k, p)` $\to$ trả về shape `(m,)` hoặc `(m, p)`.
+---
 
 ## 4. Đặc tả bài tập mẫu & 2 bài tự đặt (`chapters/ch3_matrix_calculus/src/`)
 1. **Ví dụ mẫu & Đồ thị hội tụ (`demo_ch3.py`, `plot_convergence_taylor.py`):**

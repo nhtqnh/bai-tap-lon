@@ -387,3 +387,60 @@ def test_taylor_error_convergence_order(order, expected_slope):
         for h in (np.array([1.0, 0.8]) * t for t in (1e-1, 1e-2))
     ]
     assert np.isclose(np.log10(errors[0] / errors[1]), expected_slope, atol=0.2)
+# ---------------------------------------------------------------------------
+# 7. Bổ sung ca biên & đối chiếu SymPy cho ex1
+# ---------------------------------------------------------------------------
+
+def test_numerical_gradient_forward_2d_and_edge_cases():
+    X = np.array([[1.2, -0.7], [0.5, 2.1], [-1.1, 0.4]], dtype=np.float64)
+    X_orig = X.copy()
+    g_fwd = ch3.numerical_gradient_forward(lambda M: float(np.sum(M * M)), X, delta=1e-6)
+    assert np.array_equal(X, X_orig)
+    assert g_fwd.shape == X.shape
+    assert np.linalg.norm(g_fwd - 2.0 * X) / np.linalg.norm(2.0 * X) < 1e-4
+
+    # Biên rỗng / 0D / NaN / inf
+    for bad_x in [np.array([]), np.array(2.0)]:
+        with pytest.raises(ValueError):
+            ch3.numerical_gradient_central(lambda v: float(np.sum(v)), bad_x)
+        with pytest.raises(ValueError):
+            ch3.numerical_hessian(lambda v: float(np.sum(v)), bad_x)
+
+    with pytest.raises(ValueError):
+        ch3.numerical_gradient_forward(lambda v: np.nan, np.array([1.0, 2.0]))
+    with pytest.raises(ValueError):
+        ch3.numerical_hessian(lambda v: float(v ** 2), np.array([1.0]), delta=0.0)
+    with pytest.raises(ValueError):
+        ch3.numerical_jacobian(lambda v: float(v.sum()), np.array([1.0]))  # trả 0D thay vì 1D
+
+def test_product_chain_and_grad_det_tol_edge_cases():
+    with pytest.raises(ValueError):
+        ch3.product_rule_grad(np.ones(2), np.ones(3), np.ones((2, 2)), np.ones((2, 2)))
+    with pytest.raises(ValueError):
+        ch3.chain_rule_grad(np.ones((3, 2)), np.ones((4, 1)))
+
+    # grad_det nhận tham số tol theo spec 3.2.14
+    X_small = np.array([[1e-5, 0.0], [0.0, 1e-5]])
+    with pytest.raises(ValueError):
+        ch3.grad_det(X_small, tol=1e-9)
+    assert np.allclose(ch3.grad_det(X_small, tol=1e-12), np.array([[1e-5, 0.0], [0.0, 1e-5]]), atol=1e-12)
+
+
+def test_self_authored_ex1_composite_matches_sympy():
+    rng = np.random.default_rng(15)
+    x_in = rng.normal(size=3)
+    W1 = rng.normal(size=(4, 3))
+    b1 = rng.normal(size=4)
+    W2 = rng.normal(size=(2, 4))
+    b2 = rng.normal(size=2)
+    y_t = rng.normal(size=2)
+
+    _, g_mlp = ex1_matrix_and_composite.composite_mlp_loss_and_grad(x_in, W1, b1, W2, b2, y_t)
+
+    v = _symbols("v", (3, 1))
+    z1 = sp.Matrix(W1.tolist()) * v + sp.Matrix(b1[:, None].tolist())
+    a1 = z1.applyfunc(sp.tanh)
+    diff = sp.Matrix(W2.tolist()) * a1 + sp.Matrix(b2[:, None].tolist()) - sp.Matrix(y_t[:, None].tolist())
+    expr = sum(e**2 for e in diff)
+    g_sym = _sym_grad(expr, v, x_in[:, None]).reshape(-1)
+    assert np.allclose(g_mlp, g_sym, rtol=1e-10, atol=1e-10)

@@ -14,7 +14,7 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from mlmath import ch3
+from mlmath import ch2, ch3
 
 
 def plot_grad_error_vs_delta(output_path: Path | None = None) -> tuple[Path, dict[str, float]]:
@@ -39,8 +39,8 @@ def plot_grad_error_vs_delta(output_path: Path | None = None) -> tuple[Path, dic
     for d in deltas:
         gf = ch3.numerical_gradient_forward(f, x0, delta=float(d))
         gc = ch3.numerical_gradient_central(f, x0, delta=float(d))
-        err_fwd.append(float(np.linalg.norm(gf - g_true) / np.linalg.norm(g_true)))
-        err_cnt.append(float(np.linalg.norm(gc - g_true) / np.linalg.norm(g_true)))
+        err_fwd.append(float(ch2.norm_l2(gf - g_true) / ch2.norm_l2(g_true)))
+        err_cnt.append(float(ch2.norm_l2(gc - g_true) / ch2.norm_l2(g_true)))
 
     err_fwd_arr = np.array(err_fwd)
     err_cnt_arr = np.array(err_cnt)
@@ -104,7 +104,7 @@ def plot_taylor_error_2d(output_path: Path | None = None) -> tuple[Path, dict[st
     )
 
     direction = np.array([1.0, -0.8], dtype=np.float64)
-    direction = direction / np.linalg.norm(direction)
+    direction = direction / ch2.norm_l2(direction)
     radii = np.logspace(-4, 0, 30)
     err1 = []
     err2 = []

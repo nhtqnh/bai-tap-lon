@@ -24,7 +24,7 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from mlmath import ch1, ch3
+from mlmath import ch1, ch2, ch3
 
 
 def matrix_3x3_objective_and_grad(
@@ -37,7 +37,7 @@ def matrix_3x3_objective_and_grad(
 ) -> tuple[float, np.ndarray]:
     """Tính giá trị và gradient giải tích của hàm ma trận 3x3 bằng các hàm bảng đạo hàm `mlmath.ch3`."""
     diff = A @ X - B
-    val = 0.5 * float(np.sum(diff * diff)) + alpha * float(np.trace(X.T @ C @ X)) + beta * ch1.det_gauss(X)
+    val = 0.5 * float(np.sum(diff * diff)) + alpha * ch2.matrix_trace(X.T @ C @ X) + beta * ch1.det_gauss(X)
     grad = (
         0.5 * ch3.grad_frobenius_axb(A, X, B)
         + alpha * ch3.grad_trace_xtax(C, X)
@@ -83,7 +83,7 @@ if __name__ == "__main__":
     g_mat_num = ch3.numerical_gradient_central(
         lambda M: matrix_3x3_objective_and_grad(M, A0, B0, C0)[0], X0
     )
-    rel_mat = np.linalg.norm(g_mat_exact - g_mat_num) / np.linalg.norm(g_mat_exact)
+    rel_mat = ch2.norm_frobenius(g_mat_exact - g_mat_num) / ch2.norm_frobenius(g_mat_exact)
 
     x_in = rng.normal(size=3)
     W1 = rng.normal(size=(4, 3))
@@ -96,7 +96,7 @@ if __name__ == "__main__":
     g_mlp_num = ch3.numerical_gradient_central(
         lambda v: composite_mlp_loss_and_grad(v, W1, b1, W2, b2, y_t)[0], x_in
     )
-    rel_mlp = np.linalg.norm(g_mlp_exact - g_mlp_num) / np.linalg.norm(g_mlp_exact)
+    rel_mlp = ch2.norm_l2(g_mlp_exact - g_mlp_num) / ch2.norm_l2(g_mlp_exact)
 
     print("=== Bài tự đặt 1: Hàm ma trận 3x3 & Hàm hợp nhiều lớp ===")
     print(f"Phan A (ma tran 3x3) sai so tuong doi: {rel_mat:.3e}")

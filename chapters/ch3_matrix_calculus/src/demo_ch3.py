@@ -11,7 +11,7 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from mlmath import ch3
+from mlmath import ch1, ch2, ch3
 
 
 def run_lecture_examples() -> None:
@@ -120,22 +120,22 @@ def verify_derivative_table(seed: int = 7) -> list[tuple[str, float]]:
         (
             "trace(X)",
             ch3.grad_trace_x(X_sq),
-            ch3.numerical_gradient_central(lambda M: float(np.trace(M)), X_sq),
+            ch3.numerical_gradient_central(lambda M: float(ch2.matrix_trace(M)), X_sq),
         ),
         (
             "trace(A X)",
             ch3.grad_trace_ax(A_tr),
-            ch3.numerical_gradient_central(lambda M: float(np.trace(A_tr @ M)), X_rect),
+            ch3.numerical_gradient_central(lambda M: float(ch2.matrix_trace(A_tr @ M)), X_rect),
         ),
         (
             "trace(X^T A X)",
             ch3.grad_trace_xtax(A_xtax, X_rect),
-            ch3.numerical_gradient_central(lambda M: float(np.trace(M.T @ A_xtax @ M)), X_rect),
+            ch3.numerical_gradient_central(lambda M: float(ch2.matrix_trace(M.T @ A_xtax @ M)), X_rect),
         ),
         (
             "trace(A^T X B)",
             ch3.grad_trace_axb(A_trb, B_trb),
-            ch3.numerical_gradient_central(lambda M: float(np.trace(A_trb.T @ M @ B_trb)), X_rect),
+            ch3.numerical_gradient_central(lambda M: float(ch2.matrix_trace(A_trb.T @ M @ B_trb)), X_rect),
         ),
         (
             "a^T X b",
@@ -155,14 +155,14 @@ def verify_derivative_table(seed: int = 7) -> list[tuple[str, float]]:
         (
             "det(X)",
             ch3.grad_det(X_sq),
-            ch3.numerical_gradient_central(lambda M: float(np.linalg.det(M)), X_sq),
+            ch3.numerical_gradient_central(lambda M: ch1.det_gauss(M), X_sq),
         ),
     ]
 
     print("\n=== 6. Kiểm tra bảng đạo hàm cơ bản (14 công thức) ===")
     summary: list[tuple[str, float]] = []
     for name, g_exact, g_num in cases:
-        rel_err = float(np.linalg.norm(g_exact - g_num) / max(1.0, np.linalg.norm(g_exact)))
+        rel_err = float(ch2.norm_frobenius(np.atleast_2d(g_exact - g_num)) / max(1.0, ch2.norm_frobenius(np.atleast_2d(g_exact))))
         print(f"  {name:<18} | sai so tuong doi = {rel_err:.3e}")
         summary.append((name, rel_err))
     return summary
