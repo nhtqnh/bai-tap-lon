@@ -3,10 +3,13 @@
 ## 1. Khai báo công cụ AI và phiên bản đã sử dụng
 | Thành viên | Công cụ AI | Phiên bản / Model | Vai trò chính |
 | :--- | :--- | :--- | :--- |
-| Dương Nhật Quỳnh | [Gemini, Claude, GPT] | [ Hydrogen 4, Sonnet 5.5, GPT-6] | Repo, Chương 2, Chương 3, Mini-pipeline |
-| TV2 | [Điền tên công cụ] | [Điền phiên bản/model] | Phần A (A1, A4), Chương 2, Chương 5, Thống kê C2 |
-| TV3 | [Điền tên công cụ] | [Điền phiên bản/model] | Phần A (A2, A3), Chương 3, Chương 6, Báo cáo PDF |
-| TV4 | [Điền tên công cụ] | [Điền phiên bản/model] | Phần A (A6), Chương 4 (tự học), QA test, `reflection.pdf` |
+| Dương Nhật Quỳnh | [Gemini, Claude, GPT] | [ Hydrogen 4, Sonnet 5.5, GPT-6] | Repo, Chương 2, Chương 3, Mini-pipeline, gộp PROMPT_LOG.md |
+| Trương Đình 
+Bảo Dương | [Gemini] | [Hydrogen 4, Carbon 4] | Sơ đồ flow (A1), 
+Checklist (A4), Chương 1, Chương 6, Thống kê & 5 lỗi AI (C2)|
+| Ngô Anh Khôi | [Chat GPT, Gemini, Claude] | [GPT thường, GPT-6.2, Hydrogen 4, Claude Free] | Prisks.md (A6), rà soát Phần A, Chương 4 (tự học + code), )
+Biên tập báo cáo PDF tổng hợp |
+| Nguyễn Minh Nhật | [Điền tên công cụ] | [Điền phiên bản/model] | PRULES.md (A2), Mẫu prompt (A3), QA chéo tests/, reflection.pdf (C2) |
     
 ## 2. Lịch sử thực hiện (Pilot A7 & Các chương Phần B)
 
