@@ -4,8 +4,7 @@
 | Thành viên | Công cụ AI | Phiên bản / Model | Vai trò chính |
 | :--- | :--- | :--- | :--- |
 | Dương Nhật Quỳnh | [Gemini, Claude, GPT] | [ Hydrogen 4, Sonnet 5.5, GPT-6] | Repo, Chương 2, Chương 3, Mini-pipeline, gộp PROMPT_LOG.md |
-| Trương Đình Bảo Dương | [Gemini] | [Hydrogen 4, Carbon 4] | Sơ đồ flow (A1), 
-Checklist (A4), Chương 1, Chương 6, Thống kê & 5 lỗi AI (C2)|
+| Trương Đình Bảo Dương | [Gemini] | [Hydrogen 4, Carbon 4] | Sơ đồ flow (A1), Checklist (A4), Chương 1, Chương 6, Thống kê & 5 lỗi AI (C2)|
 | Ngô Anh Khôi | [Chat GPT, Gemini, Claude] | [GPT thường, GPT-6.2, Hydrogen 4, Claude Free] | Prisks.md (A6), rà soát Phần A, Chương 4 (tự học + code), Biên tập báo cáo PDF tổng hợp |
 | Nguyễn Minh Nhật | [Điền tên công cụ] | [Điền phiên bản/model] | PRULES.md (A2), Mẫu prompt (A3), QA chéo tests/, reflection.pdf (C2) |
     
