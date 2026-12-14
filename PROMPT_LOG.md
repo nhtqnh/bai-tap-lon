@@ -4,8 +4,11 @@
 | Thành viên | Công cụ AI | Phiên bản / Model | Vai trò chính |
 | :--- | :--- | :--- | :--- |
 | Dương Nhật Quỳnh | [Gemini, Claude, GPT] | [ Hydrogen 4, Sonnet 5.5, GPT-6] | Repo, Chương 2, Chương 3, Mini-pipeline, gộp PROMPT_LOG.md |
-| Trương Đình Bảo Dương | [Gemini] | [Hydrogen 4, Carbon 4] | Sơ đồ flow (A1), Checklist (A4), Chương 1, Chương 6, Thống kê & 5 lỗi AI (C2)|
-| Ngô Anh Khôi | [Chat GPT, Gemini, Claude] | [GPT thường, GPT-6.2, Hydrogen 4, Claude Free] | Prisks.md (A6), rà soát Phần A, Chương 4 (tự học + code), Biên tập báo cáo PDF tổng hợp |
+| Trương Đình 
+Bảo Dương | [Gemini] | [Hydrogen 4, Carbon 4] | Sơ đồ flow (A1), 
+Checklist (A4), Chương 1, Chương 6, Thống kê & 5 lỗi AI (C2)|
+| Ngô Anh Khôi | [Chat GPT, Gemini, Claude] | [GPT thường, GPT-6.2, Hydrogen 4, Claude Free] | Prisks.md (A6), rà soát Phần A, Chương 4 (tự học + code), )
+Biên tập báo cáo PDF tổng hợp |
 | Nguyễn Minh Nhật | [Điền tên công cụ] | [Điền phiên bản/model] | PRULES.md (A2), Mẫu prompt (A3), QA chéo tests/, reflection.pdf (C2) |
     
 ## 2. Lịch sử thực hiện (Pilot A7 & Các chương Phần B)
@@ -18,6 +21,51 @@
 - **Kiểm chứng:** Đối chiếu với `A @ B` trên ma trận vuông, ma trận chữ nhật `(2, 3) x (3, 4)` và ma trận không khớp chiều -> Pass 100%, sai số `< 1e-12`.
 - **Nguyên nhân (nếu lỗi):** Lần chạy đầu test chỉ check `shape`, TV1 đã bổ sung kiểm tra giá trị bằng `np.allclose(matrix_mul(A, B), A @ B)`.
 - **Bài học:** Pilot chứng minh flow 9 bước vận hành tốt và nhấn mạnh tầm quan trọng của bước đọc lại test do AI sinh.
+
+## [Ch1-01] Đặc tả và triển khai Đại số tuyến tính
+- **Người thực hiện & Công cụ:** TV1 — Trương Đình Bảo Dương; Antigravity (Gemini 4 Hydrogen).
+- **Mục tiêu:** Xây dựng `spec.md` và bộ hàm Chương 1 trong `mlmath/ch1.py`, gồm `det_laplace`, `det_gauss`, `matrix_rank`, `inverse_gj`, `inverse_adjugate` cùng các hàm phép toán/kiểm tra cấu trúc.
+- **Prompt chính:**  
+  > "Trong file `chapters/ch1_linear_algebra/spec.md`, hãy viết đặc tả đầu vào/ra, công thức, điều kiện biên và oracle dựa trên chữ ký hàm ở `mlmath/ch1.py` cho các thuật toán cốt lõi: tính định thức theo 2 cách (khai triển Laplace đệ quy O(n!) và tam giác hóa sơ cấp O(n³), đo thời gian chạy để so sánh); tìm hạng ma trận bằng biến đổi bậc thang; tìm ma trận nghịch đảo bằng Gauss–Jordan trên (A | I) có chọn pivot và công thức adj(A)/det(A), báo lỗi khi det(A) = 0."
+- **Prompt triển khai tiếp:**  
+  > "Bổ sung lần lượt các hàm đầy đủ vào `mlmath/ch1.py` và thêm thư mục `src/` trong `chapters/ch1_linear_algebra` để có môi trường test."
+- **Kết quả được ghi nhận:** Hoàn thiện đặc tả, triển khai 16 hàm, tạo `demo_ch1.py` và `test_ch1.py`.
+- **Kiểm chứng được ghi trong nguồn:** 33/33 test PASS (25 test Chương 1 + 8 test Pilot); tại n=8, `det_gauss` được ghi nhận nhanh hơn `det_laplace` khoảng 2589,2 lần. Sai khác giữa hai cách nghịch đảo tối đa được ghi là `8.882e-16`.
+- **Lỗi AI/chưa tốt và cách sửa (Ch1-02):** Tiêu chí ban đầu chỉ dùng sai số tuyệt đối `1e-8`. Ở n=8, chênh lệch định thức được ghi nhận `2.980e-08`, dù hai hàm vẫn khớp oracle. Nguyên nhân là độ lớn định thức tăng theo kích thước ma trận khiến sai số tuyệt đối không phản ánh tốt sai số tương đối. Prompt sửa yêu cầu dùng kết hợp `rtol`/`atol` hoặc sai số tương đối. Bài học: không dùng một ngưỡng tuyệt đối cố định cho đại lượng có độ lớn thay đổi mạnh.
+- **Prompt rà soát kiến trúc:**  
+  > "Hãy đọc lại Chương 1 và `mlmath/` xem đã đúng yêu cầu trong `RULES.md` chưa, giải thích vì sao cần tách riêng `src/` và `tests/`, và hỗ trợ hoàn thiện file `prompts.md`."
+- **Ghi chú:** Tên thành viên ở prompt 2 và 3 trong file chương còn chỗ để trống; cần nhóm xác nhận trước khi chốt.
+
+## [Ch4-01] Rà soát mức độ đáp ứng đề bài Chương 4
+- **Nguồn:** `chapters/ch4_probability/prompts.md`, P1.
+- **Prompt:**
+  > "Vai trò: Gia sư toán cho Machine Learning. Bối cảnh: lỗi và thiếu khá nhiều đó. Ví dụ: thiếu hàm CDF dù đề yêu cầu tự cài PMF/PDF/CDF cho nhị thức, Poisson, chuẩn, đều, mũ; thiếu mode nhị thức trong đề mẫu; bài spam Bayes với số cho sẵn chưa phải mô hình học từ dữ liệu. Hãy xem kỹ file Word, bám sát nội dung và yêu cầu, đưa ra hướng sửa hợp lý hơn."
+- **Mục tiêu/kết quả ghi trong nguồn:** Phát hiện khoảng trống giữa đặc tả và yêu cầu: thiếu CDF cho các phân phối, thiếu mode nhị thức, và bài ML cần thể hiện mô hình học từ dữ liệu thay vì chỉ thay số vào công thức.
+
+## [Ch4-02] Phân tích bài toán từ đặc tả
+- **Nguồn:** `chapters/ch4_probability/prompts.md`, P2.
+- **Prompt:**
+  > "Vai trò: Gia sư toán cho Machine Learning. Yêu cầu: cấu trúc đơn giản, dựa trên bốn file đã có sẵn trong chapters/ch4_probability, không cần quan tâm đến selfstudy.md và prompts.md, hãy đưa ra idea phân tích bài toán dựa trên spec.md đã viết."
+- **Mục tiêu:** Lập hướng phân tích bài toán dựa trên `spec.md` và các tài liệu hiện có trong thư mục Chương 4.
+- **Kết quả:** File `prompts.md` không ghi cụ thể đầu ra hoặc kết quả kiểm chứng của lượt prompt này; không bổ sung suy đoán.
+
+## [Ch5-01] Đặc tả và triển khai kiểm tra tính lồi, quy hoạch tuyến tính
+- **Nguồn:** `chapters/ch5_optimization/prompts.md`, Prompt tiêu biểu 1 và 3.
+- **Người thực hiện & Công cụ:** TV2 — Trương Đình Bảo Dương; Antigravity (Gemini 4 Neon).
+- **Prompt triển khai:**
+  > "Trong `mlmath/ch5.py`, hãy cài đặt bộ kiểm tra tính lồi của hàm theo định nghĩa (lấy mẫu ngẫu nhiên Jensen) và theo Hessian (dùng Chương 2 và Chương 3) trên ít nhất 6 hàm (lồi, lồi chặt, không lồi); mô hình hóa và giải ít nhất 2 bài quy hoạch tuyến tính thực tế (Nhà xuất bản, vận tải đóng) bằng `scipy.optimize.linprog`."
+- **Kết quả được ghi trong nguồn:** Cài đặt `is_convex_by_definition`, `is_convex_by_hessian`, `solve_lp_standard`; tái sử dụng Hessian số và kiểm tra Sylvester; có script demo và tests.
+- **Kiểm chứng được ghi trong nguồn:** Sáu hàm mẫu được ghi là khớp giữa kiểm tra Jensen và Hessian; hai bài LP khớp nghiệm tính tay và `scipy.optimize.linprog`; 47/47 test PASS. Đây là số liệu theo `prompts.md`.
+
+## [Ch5-02] Gỡ lỗi `newton_method` khi Hessian không xác định dương
+- **Nguồn:** `chapters/ch5_optimization/prompts.md`, Prompt tiêu biểu 2.
+- **Người thực hiện & Công cụ:** TV2; Antigravity (Gemini 4 Neon). Tên thành viên ở trường prompt ban đầu còn chỗ cần điền.
+- **Bối cảnh/prompt ban đầu:** Cài Gradient Descent và Newton dùng `mlmath.ch1.inverse_gj`, sau đó kiểm chứng trên bài toán cực tiểu hóa negative log-likelihood với điểm khởi tạo `x0=[45.0, 2.0]`.
+- **Lỗi phát hiện:** `newton_method` dừng với `ValueError` do Hessian tại điểm khởi tạo suy biến khi gọi `inverse_gj(H)`.
+- **Nguyên nhân được ghi:** Hàm mục tiêu không lồi toàn cục theo tham số; Hessian tại điểm khởi tạo bất định, khiến hướng Newton có thể không phải hướng giảm. Bản đầu chưa bảo đảm điều kiện hướng giảm trước khi chọn bước.
+- **Cách sửa được ghi:** Kiểm tra `slope = gᵀ step`; nếu `slope >= 0`, chuyển sang hướng giảm dốc nhất `-g`; dùng Armijo line search để bảo đảm giảm hàm mục tiêu.
+- **Kết quả được ghi:** Hội tụ đến `mu*=49.823200`, `exp(eta*)=16.578238` với sai số `<1e-6` sau 15 bước; các ví dụ hàm bậc hai và Rosenbrock cũng được ghi nhận hội tụ; 50/50 test PASS.
+- **Bài học:** Newton cần kiểm tra hướng giảm và line search khi Hessian không xác định dương/toàn cục không lồi.
 ---
 #### [Ch2-01] Xây dựng bộ hàm và bài tập Chương 2 (Không gian vector & Ánh xạ tuyến tính)
 - **Người thực hiện & Công cụ:** [TV1] — Gemini 4 Hydrogen
